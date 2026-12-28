@@ -5455,6 +5455,7 @@ uniform float dy;
 uniform vec3 c;
 uniform mat3 rep;
 uniform vec4 an;
+uniform float px;
 out vec3 w;
 out float r;
 
@@ -5467,7 +5468,15 @@ void main() {
     float a = p.x * 6.2831853;
     r = p.y;
     float R = mix(an.x * 0.995, an.y * 1.005 / cos(3.14159265 / 180.0), p.y);
-    w = c + rep[0] * cos(a) * R + rep[2] * sin(a) * R;
+    vec3 P = rep[0] * cos(a) * R + rep[2] * sin(a) * R;
+    float D = length(c);
+    float g = dot(c, rep[1]) / D;
+    float mi = 3.0 * px * D / an.y;
+    if (abs(g) < mi) {
+        vec3 v = c / D - rep[1] * g;
+        P += rep[1] * dot(P, normalize(v)) * (mi - abs(g)) * (g < 0.0 ? 1.0 : -1.0);
+    }
+    w = c + P;
     gl_Position = projette(w, cam, foc, dy);
 }
 `,
@@ -7090,6 +7099,7 @@ void main() {
     vec3 col = t.rgb * t.rgb * cs * 1.75 * li * om + t.rgb * amb * 0.8;
     float bo = smoothstep(0.0, 0.008, u) * smoothstep(1.0, 0.992, u);
     al *= bo;
+    al *= clamp(abs(dot(c, rep[1])) * an.y / (3.0 * px * dot(c, c)), 0.22, 1.0);
     if (pres > 0.0) {
         al *= smoothstep(0.45, 1.0, l * pres);
     }
@@ -8959,7 +8969,7 @@ void main() {
         }
         float de = clamp(cc * pr * 2.2, 0.0, 1.0);
         if (de > 0.002) {
-            float om = (0.0 - log(max(G.b, 0.004))) / 0.12 * mix(1.7, 0.12, clamp(v / ha, 0.0, 1.0)) + 0.15;
+            float om = (0.0 - log(max(G.b, 0.004))) / 0.12 * mix(1.7, 0.12, clamp(v / max(ha, 0.60), 0.0, 1.0)) + 0.15;
             float t = exp(-de * min(ds, 0.0013) * K * smoothstep(0.050, 0.020, u));
             float li = exp(-om) * ph + 0.55 * exp(-om * 0.30) * mix(1.0, ph, 0.4) + 0.32 * exp(-om * 0.08);
             float o = T * (1.0 - t);
@@ -9035,6 +9045,7 @@ uniform vec3 ici;
 uniform vec3 lueur;
 uniform vec3 vo[16];
 uniform float vol;
+uniform float gra;
 uniform sampler2D nv;
 uniform float ora;
 uniform float orn;
@@ -9228,9 +9239,28 @@ float foudre(vec3 oc, float tm, float F, float fo, sampler3D br) {
     return e * gr * (0.50 * la * la + 0.8 * exp(-x * 60.0) * la) * (0.25 + 1.5 * k.y * k.y);
 }
 
+vec2 grain_nuage(vec3 p, float pt, vec3 Lo, sampler3D br) {
+    float lf = clamp(log2(1.0 / (90.0 * pt)), 9.0, 15.0);
+    float k = floor(lf);
+    float x = lf - k;
+    float f = exp2(k - 3.0);
+    vec3 P = vec3(dot(p, vec3(0.36, 0.48, -0.80)), dot(p, vec3(-0.80, 0.60, 0.0)), dot(p, vec3(0.48, 0.64, 0.60)));
+    vec3 l = vec3(dot(Lo, vec3(0.36, 0.48, -0.80)), dot(Lo, vec3(-0.80, 0.60, 0.0)), dot(Lo, vec3(0.48, 0.64, 0.60)));
+    vec2 o = vec2(0.0);
+    for (int i = 0; i < 5; i++) {
+        float am = i == 0 ? (1.0 - x) * 0.60 : i == 4 ? x * 0.34 : 0.60 - 0.075 * float(i);
+        vec4 b = lit_bruit(P * f + 0.17 * (k + float(i)), br);
+        float y = sqrt(b.x * b.x + 0.006);
+        o += am * vec2(1.25 * y - 0.30, dot(b.yzw, l) * b.x / y);
+        f *= 2.0;
+    }
+    return o;
+}
+
 void main() {
     vec3 d = normalize(w);
     float q = dot(c, d);
+    float pa = 0.5 * length(fwidth(d));
     vec4 S = texelFetch(sol, ivec2(gl_FragCoord.xy), 0);
     float a = S.a > 0.0 ? 1.0 : 0.0;
     if (a == 0.0 && fon < 1.0) {
@@ -9308,13 +9338,16 @@ void main() {
                     break;
                 }
                 vec2 o1 = vec2(float(m % co5) - mi, float(m / co5) - mi);
-                vec2 o = o1 * ps;
-                float s2 = textureLod(sol, uv + o, 0.0).a;
+                vec2 o = uv + o1 * ps;
+                o += 3.0 * ps * (vec2(1.0) - step(vec2(0.0), o) - step(vec2(1.0), o));
+                float s2 = textureLod(sol, o, 0.0).a;
+                vec4 v2 = textureLod(nv, o, 0.0);
                 float g = large ? (3.0 - abs(o1.x)) * (3.0 - abs(o1.y)) : 1.0;
-                if (abs(s2 - S.a) > 0.25 * max(S.a, s2)) {
+                float pr = min(s2 > 0.0 ? s2 : 1e9, S.a > 0.0 ? S.a : 1e9);
+                if (abs(s2 - S.a) > 0.25 * max(S.a, s2) && v2.w * R > 0.9 * pr * v2.z) {
                     g *= 0.01;
                 }
-                V += textureLod(nv, uv + o, 0.0) * g;
+                V += v2 * g;
                 pt += g;
             }
             V /= pt;
@@ -9322,8 +9355,17 @@ void main() {
             pres *= smoothstep(0.024, 0.009, ht);
             float voile = sc > 0.0 && ht < hc ? smoothstep(0.08, 0.40, textureLod(tn, normalize(d * sc - c) * rn, 0.0).b) * 0.5 : 0.0;
             float reste = mix(1.0, voile, pres);
+            float pw = fwidth(V.w / max(V.z, 0.002));
             if (V.z > 0.002) {
                 V = vec4(V.xy / V.z, V.z, V.w / V.z);
+                float kg = gra * smoothstep(0.034, 0.012, V.w) * smoothstep(0.00006, 0.00050, V.w) * smoothstep(34.0, 7.0, pw / (V.w * pa));
+                if (kg > 0.0) {
+                    vec2 gn = grain_nuage((d * V.w - c) * rn, sqrt(V.w * pa * clamp(pw, V.w * pa, V.w * pa * 12.0)), L * rn, br) * kg;
+                    float to = 0.0 - log(max(1.0 - V.z, 0.002));
+                    V.z = 1.0 - exp(0.0 - max(to * (1.0 + 0.9 * gn.x) + 0.9 * gn.x * smoothstep(0.0, 0.35, to), 0.0));
+                    V.x *= clamp(1.0 + 0.50 * gn.x - 0.60 * gn.y, 0.35, 1.8);
+                    V.y *= clamp(1.0 + 0.35 * gn.x - 0.12 * gn.y, 0.5, 1.4);
+                }
                 float a2 = V.z * nu * (1.0 - smoothstep(0.97, 1.03, V.w / fin));
                 vec3 nc = normalize(d * V.w - c);
                 float lc = dot(nc, L);
@@ -10824,7 +10866,7 @@ const Rendu = (() => {
     gl.bindSampler(8, null); gl.bindSampler(9, null); gl.bindSampler(10, null); gl.disable(gl.DEPTH_TEST);
     /* Les nuages en volume, calculés sur une image deux fois plus petite */
     const veut = s.nuages && !coupe.has('air') && t.nu && !sans[0] && S.ht < .06, vol = veut && S.ht < .024; if (veut && !vol) cartesNuages(s, o, S.hc, true); /* pas encore visibles : on peint leurs cartes en descendant, une par image */ if (vol) { /* leur image n'a pas besoin de dépasser 900 points de large */ const fv = Math.max(2, Math.min(3.5, ter.w / 900)), w = Math.ceil(ter.w / fv), h = Math.ceil(ter.h / fv); if (!volu || volu.w !== w || volu.h !== h) { jette(volu); volu = tex2(w, h); } const nua = cartesNuages(s, o, S.hc); gl.disable(gl.BLEND); vers(volu); u = prend('nv'); nua.forEach((N, k) => { gl.uniformMatrix3fv(u['N' + k], false, N.m); lie(4 + k, N.b); i1(u['n' + k], 4 + k); }); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); if (u.pas) gl.uniform2f(u.pas, 1 / w, 1 / h); lie(0, ter.t); lie(2, t.nu, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); quad(); }
-    vers(cible); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = prend('pp'); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); f1(u.bas, S.bas); f1(u.fon, S.fon); f1(u.vol, vol ? 1 : 0); f1(u.ora, orage(b, s)); f1(u.orn, s.orn); lie(5, vol ? volu.t : bas.t); i1(u.nv, 5); lie(0, ter.t); lie(2, t.nu || V, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); lie(4, b.an ? anneauTex(b) : bas.t); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); i1(u.ta, 4); nuee(u, s, t.nu); prendsLoupes(u, o.lou, 6); if (!coupe.has('air')) quad(); if (b.an) anneaux(s, o, 1); if (s.mto) { if (!mo) meteo(s, o); averse(s, o); }
+    vers(cible); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = prend('pp'); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); f1(u.bas, S.bas); f1(u.fon, S.fon); f1(u.vol, vol ? 1 : 0); f1(u.gra, s.niv >= 2 && !window.__leger && !window.__sansgrain ? 1 : 0); f1(u.ora, orage(b, s)); f1(u.orn, s.orn); lie(5, vol ? volu.t : bas.t); i1(u.nv, 5); lie(0, ter.t); lie(2, t.nu || V, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); lie(4, b.an ? anneauTex(b) : bas.t); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); i1(u.ta, 4); nuee(u, s, t.nu); prendsLoupes(u, o.lou, 6); if (!coupe.has('air')) quad(); if (b.an) anneaux(s, o, 1); if (s.mto) { if (!mo) meteo(s, o); averse(s, o); }
   }
   /* Le temps qu'il fait au-dessus du voyageur : un point peint par la carte graphique, relu une image plus tard sans la faire attendre */
   const temps = { nuage: 0, eclair: 0, averse: 0, pluie: 0, ph: 0, id: null }; let so1 = null;
@@ -11708,7 +11750,7 @@ const Fiche = (() => {
     };
     const ouvre = (reel ? E : 300) * ui.ecl;
     const gros = V.filter(o => o.r > 1.1).sort((a, b) => b.r - a.r).slice(0, 9), dessin = []; let frein = 99; for (const o of gros) { if (o.b.et) continue; if (o.b.forme) { const b = o.b, w = corps(b.i), ds = len(w), fl = S.L / (ds / UA) ** 2, k = reel ? Math.min(plaf(fl * E), 1.5 * 2 ** ui.ev / b.alb) : clamp(fl ** .09, .62, 1.22) * 1.5; if (reel && o.r > 12) frein = Math.min(frein, sombre(Math.log2(1.5 / (b.alb * fl)) + .6) + ui.ev); let bv = b, li = mul(w, -1 / ds); if (dv) { bv = Object.create(b); bv.rep = new Float32Array([0, 3, 6].flatMap(j => tourneM(o.M, [b.rep[j], b.rep[j + 1], b.rep[j + 2]]))); li = tourneM(o.M, li); } let om = 1; if (b.par >= 0) { const q = sys.B[b.par], x = sub(corps(q.i), w), h = dot(x, mul(w, -1 / ds)); if (h > 0) om = clamp((len(sub(x, mul(mul(w, -1 / ds), h))) / q.R - .97) / .06, 0, 1); } const cl = voisins(o, w, fl); if (dv && cl) { cl.d = tourneM(o.M, cl.d); cl.l = tourneM(o.M, cl.l); } dessin.push({ cl, d: o.d, b: bv, c: mul(o.c, 1 / b.R), L: li, cs: sys.cs.map(x => Math.min(3000, x * k * om * (reel ? .36 : b.comete ? 2 : 1))) }); continue; } const b = o.b, w = corps(b.i), ds = len(w), li = mul(w, -1 / ds), fl = S.L / (ds / UA) ** 2, ecl = []; for (const q of V) if (q !== o && (q.b.par === b.i || b.par === q.b.i || b.par >= 0 && q.b.par === b.par)) { const x = sub(corps(q.b.i), w), h = dot(x, li); if (h > 0 && len(sub(x, mul(li, h))) < (q.b.R + b.R) * 1.2 + S.R / ds * h && ecl.length < 4) ecl.push([...mul(x, 1 / b.R), q.b.R / b.R]); }
-      const lueurV = S.vide && b.type < 8 && b.Teq && C.lueurJeune(b.T, b.Teq); /* sans étoile : la lueur de la Voie lactée, ou celle de sa propre chaleur */ const k = S.vide ? reel ? lueurV ? plaf(2e-4 * E) : .06 * ciel : lueurV ? .09 : .13 : reel ? Math.min(plaf((S.k >= 3 ? .05 / (ds / UA) ** 2 : fl) * E), .8 * 2 ** ui.ev / Math.max(.02, ...Textures.moyenne(b)) * X.eclat_monde(o.I, ouvre, o.r / R.dpr, 2) * (1 + 4e4 * lisse((o.r / R.dpr - 70) / 120) ** 4)) : /* un petit disque sur fond noir ne doit pas briller comme une étoile */ clamp(fl ** .09, .62, 1.22), q = o.r * 2, qual = R.dpr > 1.6 || niveauQ() === 3 ? 1024 : 512, N = q > 460 ? +ui.hd === 2 && !window.__leger && b.i === ref ? 2048 : qual : q > 190 ? 512 : q > 60 ? 256 : 128; o.t = q > 5 ? Textures.pour(b, N > 1024 ? N : Math.min(N, qual), tm) : null; const terre = b.i === ref ? auSol(b, o, V0, dt) : null, vues = b.i === ref && o.t && q > 640 && !trip && niveauQ() >= 2 && !b.forme ? regards(b) : null, lou = souffle(b, dt, vues) || vues ? Textures.loupes(b, vues, +ui.hd === 2 && !window.__leger ? 4096 : niveauQ() === 3 ? 2048 : 1024, dt, tm) : null; if (cadre && lou) for (const L of lou) if (L) L.a = 1; /* pas de fondu sur une photo */ let bv = b, liv = li, dc = [1, 1, 1]; if (dv) { bv = Object.create(b); bv.rep = new Float32Array([0, 3, 6].flatMap(j => tourneM(o.M, [b.rep[j], b.rep[j + 1], b.rep[j + 2]]))); liv = tourneM(o.M, li); dc = C.decale(S.T > 0 ? S.T : 6000, o.D).c; ecl.forEach((e, j) => { ecl[j] = [...tourneM(o.M, e), e[3]]; }); } let aur = ui.aur && !vueA && o.r / R.dpr > 60 ? C.aurore(b, S) : null; if (aur) { aur = { ...aur, f: aur.f * lisse((o.r / R.dpr - 60) / 70), axes: C.axesAurore(aur, bv.rep) }; const a = aur; a.tab = () => C.rideaux(a, liv, b.i * 7 + 3, tm); } const cl = voisins(o, w, S.k >= 3 ? .05 / (ds / UA) ** 2 : fl); if (dv && cl) { cl.d = tourneM(o.M, cl.d); cl.l = tourneM(o.M, cl.l); } dessin.push({ aur, pan: b.type === 5 && !b.forme && o.r / R.dpr > 40 && !vueA ? Sol.panaches(b) : null, cl, lou, sol: terre, d: o.d, b: bv, c: mul(o.c, 1 / b.R), L: liv, cs: (S.k >= 3 ? [.5, .42, .36].map(x => reel ? x * k : x) : sys.cs.map(x => x * k)).map((x, j) => Math.min(3000, x * dc[j])), aL: S.R / ds, t: o.t, ecl }); }
+      const lueurV = S.vide && b.type < 8 && b.Teq && C.lueurJeune(b.T, b.Teq); /* sans étoile : la lueur de la Voie lactée, ou celle de sa propre chaleur */ const k = S.vide ? reel ? lueurV ? plaf(2e-4 * E) : .06 * ciel : lueurV ? .09 : .13 : reel ? Math.min(plaf((S.k >= 3 ? .05 / (ds / UA) ** 2 : fl) * E), .8 * 2 ** ui.ev / Math.max(.02, ...Textures.moyenne(b)) * X.eclat_monde(o.I, ouvre, o.r / R.dpr, 2) * (1 + 4e4 * lisse((o.r / R.dpr - 70) / 120) ** 4 * (b.i === ref ? 1 : (1 - C.expo[5]) ** 3))) : /* un petit disque sur fond noir ne doit pas briller comme une étoile */ clamp(fl ** .09, .62, 1.22), q = o.r * 2, qual = R.dpr > 1.6 || niveauQ() === 3 ? 1024 : 512, N = q > 460 ? +ui.hd === 2 && !window.__leger && b.i === ref ? 2048 : qual : q > 190 ? 512 : q > 60 ? 256 : 128; o.t = q > 5 ? Textures.pour(b, N > 1024 ? N : Math.min(N, qual), tm) : null; const terre = b.i === ref ? auSol(b, o, V0, dt) : null, vues = b.i === ref && o.t && q > 640 && !trip && niveauQ() >= 2 && !b.forme ? regards(b) : null, lou = souffle(b, dt, vues) || vues ? Textures.loupes(b, vues, +ui.hd === 2 && !window.__leger ? 4096 : niveauQ() === 3 ? 2048 : 1024, dt, tm) : null; if (cadre && lou) for (const L of lou) if (L) L.a = 1; /* pas de fondu sur une photo */ let bv = b, liv = li, dc = [1, 1, 1]; if (dv) { bv = Object.create(b); bv.rep = new Float32Array([0, 3, 6].flatMap(j => tourneM(o.M, [b.rep[j], b.rep[j + 1], b.rep[j + 2]]))); liv = tourneM(o.M, li); dc = C.decale(S.T > 0 ? S.T : 6000, o.D).c; ecl.forEach((e, j) => { ecl[j] = [...tourneM(o.M, e), e[3]]; }); } let aur = ui.aur && !vueA && o.r / R.dpr > 60 ? C.aurore(b, S) : null; if (aur) { aur = { ...aur, f: aur.f * lisse((o.r / R.dpr - 60) / 70), axes: C.axesAurore(aur, bv.rep) }; const a = aur; a.tab = () => C.rideaux(a, liv, b.i * 7 + 3, tm); } const cl = voisins(o, w, S.k >= 3 ? .05 / (ds / UA) ** 2 : fl); if (dv && cl) { cl.d = tourneM(o.M, cl.d); cl.l = tourneM(o.M, cl.l); } dessin.push({ aur, pan: b.type === 5 && !b.forme && o.r / R.dpr > 40 && !vueA ? Sol.panaches(b) : null, cl, lou, sol: terre, d: o.d, b: bv, c: mul(o.c, 1 / b.R), L: liv, cs: (S.k >= 3 ? [.5, .42, .36].map(x => reel ? x * k : x) : sys.cs.map(x => x * k)).map((x, j) => Math.min(3000, x * dc[j])), aL: S.R / ds, t: o.t, ecl }); }
     // Les étoiles en orbite autour d'un trou noir : un disque de près, un point brillant de loin
     for (const o of V) if (o.b.et) { const e = o.b.et, D2 = o.D ? o.D ** 2 : 1, m = o.D ? C.decale(o.b.T, o.D) : { c: [1, 1, 1], m: 1 }, co = e.co.map((x, i) => x * m.c[i] / Math.max(m.m, 1e-9)), pres = lisse((o.r - .3) / .9), l = len(o.c0) / AL; if (l < 6 && pres < 1) for (const q of o.im || [{ v: o.c, mu: 1 }]) (trou ? pro : cat).push(...mul(q.v, 1 / AL / Math.sqrt(D2)), e.L * m.m * (1 - pres) * q.mu, ...co);
       if (pres > 0) { const fl = e.L / (len(o.c0) / UA) ** 2, ang = o.b.R / len(o.c0), disque = Math.max(fl * Math.min(1 / ang ** 2, 25), e.sp === 5 ? C.CIEL * 25 : 0); dessin.push({ im: o.im && eclats(o), lent: o.im && [...mul(pS.c, 1 / o.b.R), S.R / o.b.R], d: o.d, S: { k: 0, sp: e.sp, graine: o.b.graine }, c: mul(o.c, 1 / o.b.R), co, rep: o.b.rep, app: clamp(.42 + .115 * Math.log10(fl * m.m / D2 * (reel ? E : 1)), 0, 1), force: reel ? plaf(disque * E * m.m) : Math.min(8, m.m), vis: pres }); } }
@@ -11811,7 +11853,7 @@ const Fiche = (() => {
   const combienA = () => { const L = sys.B.filter(b => b.ast && !b.comete), n = L.filter(tailleOK).length; return L.length ? `Ici : ${nf(n)} affiché${n > 1 ? 's' : ''} sur ${nf(L.length)}.${sys.S.id === 'S' ? ' La recherche les trouve tous.' : ''}` : 'Aucun astéroïde ici.'; };
   const eclT = () => ui.ecl ? Math.round(ui.ecl * 100) + ' %' : 'aucun';
   const evT = () => ui.ev ? `${ui.ev > 0 ? '+' : '−'}${nf(Math.abs(ui.ev), 1)} cran${Math.abs(ui.ev) >= 2 ? 's' : ''}` : 'normale', pOpt = () => `<h2>Options</h2><p>Version ${VERSION}</p>${op('hud', 'Fiche détaillée de l’astre', ui.hud)}${op('orb', 'Tracé des orbites', ui.orb)}${op('nuv', 'Nuages', ui.nuv)}${op('atm', 'Atmosphère', ui.atm)}${op('ann', 'Anneaux', ui.ann)}${op('noms', 'Noms des astres', ui.noms)}${op('cons', 'Dessin des constellations', ui.cons)}${op('vect', 'Point de trajectoire en vol', ui.vect)}${op('ast', 'Astéroïdes', ui.ast)}${ui.ast ? `<div class="jauges"><label for="amin">Taille minimum : <b id="aminv">${metres(ui.amin)}</b></label><input id="amin" type="range" min="1" max="6" step=".02" value="${Math.log10(ui.amin)}"><label for="amax">Taille maximum : <b id="amaxv">${ui.amax >= AMAX ? 'aucune limite' : metres(ui.amax)}</b></label><input id="amax" type="range" min="1" max="6" step=".02" value="${Math.log10(ui.amax)}"><p id="acombien">${combienA()}</p></div>` : ''}${op('com', 'Comètes', ui.com)}${op('aur', 'Aurores', ui.aur)}${op('ora', 'Orages et éclairs', ui.ora)}${ui.ora ? `<div class="puces">${[['.08', 'Rares'], ['.25', 'Normaux'], ['1', 'Nombreux']].map(([k, x]) => `<button class="puce" data-a="orq:${k}" aria-pressed="${(ui.orq || '.25') === k}">${x}</button>`).join('')}</div>` : ''}<h3>Gestes</h3><p>Un doigt : tourner autour de l’astre. Deux doigts : pincer pour avancer ou reculer, glisser pour regarder autour de soi, tourner pour pencher la vue. En vol, un doigt dirige le vaisseau, et deux doigts regardent ailleurs sans changer de route.</p>${op('nord', 'Garder le nord en haut', ui.nord)}${op('inv', 'Inverser le sens du doigt', ui.inv)}<h3>Musique</h3>${op('mus', 'Musique', ui.mus)}${ui.mus ? `<div class="jauges"><label for="vol">Volume : <b id="volv">${Math.round(ui.vol * 100)} %</b></label><input id="vol" type="range" min=".05" max="1" step=".05" value="${ui.vol}"></div><div class="puces">${[['auto', 'Selon l’endroit'], ...Musique.NOMS.map((x, i) => [String(i), x])].map(([k, x]) => `<button class="puce" data-a="air:${k}" aria-pressed="${ui.air === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">En ce moment : <span id="airv">${Musique.qui}</span>. Clair fabrique les instruments et compose pendant que vous jouez : le morceau n’est jamais deux fois le même.</p>` : ''}<h3>Le temps qu’il fait</h3>${op('mto', 'Pluie et neige', ui.mto)}${op('amb', 'Bruits du vent, de la pluie et du tonnerre', ui.amb)}${ui.amb ? `<div class="jauges"><label for="vola">Volume : <b id="volav">${Math.round(ui.vola * 100)} %</b></label><input id="vola" type="range" min=".05" max="1" step=".05" value="${ui.vola}"></div>` : ''}<p style="margin-top:10px">Le son dépend de l’air de chaque monde : sourd et lointain sur Mars, fort sur un monde à l’air épais, et rien du tout sans air. Le tonnerre arrive après l’éclair, selon la distance et la vitesse du son.</p><h3>Qualité d’image</h3><div class="puces">${[['auto', 'Auto'], ['3', 'Ultra'], ['2', 'Belle'], ['1', 'Moyenne'], ['0', 'Rapide']].map(([k, x]) => `<button class="puce" data-a="qual:${k}" aria-pressed="${ui.qual === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">En ce moment : ${['rapide', 'moyenne', 'belle', 'ultra'][niveauQ()]}. En Auto, le jeu passe tout seul en Ultra si votre appareil est assez puissant, et redescend si l’image ralentit.</p>${op('res', 'Finesse qui s’adapte', ui.res !== false)}<p style="margin:8px 0 10px">L’image perd un peu de finesse quand l’appareil force, puis la retrouve, pour rester fluide.</p>${op('fps', 'Compteur d’images par seconde', ui.fps)}<div class="puces"><button class="puce" data-a="essai">Trouver ce qui ralentit</button></div><p style="margin-top:10px">Une dizaine de secondes d’essai à l’endroit où vous êtes : le jeu retire une chose à la fois et mesure ce qu’elle coûte.</p><h3>Nuages vus de près</h3><div class="puces">${[['auto', 'Auto'], ['plat', 'Peinture'], ['vol', 'En volume']].map(([k, x]) => `<button class="puce" data-a="nua:${k}" aria-pressed="${(ui.nua || 'auto') === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">En volume, on peut voler à travers. C’est beau mais lourd à calculer : en Auto, seulement avec la qualité Ultra.</p><h3>Textures</h3><div class="puces">${[[0, 'Normales'], [1, 'HD'], [2, 'HD+']].map(([k, x]) => `<button class="puce" data-a="hd:${k}" aria-pressed="${(+ui.hd || 0) === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">HD : un sol, des nuages et une Voie lactée bien plus fins, à toutes les hauteurs. HD+ : des images en 4K, pour les plus grosses machines ; il faut beaucoup de mémoire. Il faut la qualité Haute ou Ultra.</p><h3>Anti-aliasing</h3><div class="puces">${[['auto', 'Auto'], ['oui', 'Oui'], ['non', 'Non']].map(([k, x]) => `<button class="puce" data-a="aa:${k}" aria-pressed="${(ui.aa || 'auto') === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">Adoucit les bords en escalier des montagnes et des planètes. Les étoiles restent des points nets.</p><h3>Lumière</h3><div class="puces">${[['reel', 'Réaliste'], ['tout', 'Tout visible']].map(([k, x]) => `<button class="puce" data-a="expo:${k}" aria-pressed="${ui.expo === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">Réaliste : l’image s’adapte comme un œil. Une planète éclairée efface les étoiles, et elles reviennent dans le noir. Les nébuleuses y sont pâles et presque grises, comme en vrai. Tout visible : planètes et étoiles ensemble, et les nébuleuses avec leurs couleurs de photo.</p><h3>Effet Doppler</h3><div class="puces">${[['1', 'Réel'], ['.4', 'Adouci'], ['0', 'Aucun']].map(([k, x]) => `<button class="puce" data-a="dop:${k}" aria-pressed="${ui.dop === k}">${x}</button>`).join('')}</div><p style="margin:10px 0">En allant très vite, les étoiles de devant se resserrent et bleuissent, celles de derrière rougissent et s’éteignent. En mode Voler, le calcul est exact jusqu’à la vitesse de la lumière. Au-delà, il est freiné pour que le ciel reste visible. Pendant les voyages automatiques, l’effet reste léger.</p><label for="ev">Luminosité : <span id="evv">${evT()}</span></label><input id="ev" type="range" min="-3" max="3" step=".1" value="${ui.ev}"><label for="fov">Angle de vue : <span id="fovv">${fovT()}</span></label><input id="fov" type="range" min="12" max="110" step="1" value="${Math.round(fovG())}"><div class="puces">${[[0, 'Habituel'], [50, 'Comme l’œil'], [fovReel(), 'Taille réelle'], [90, 'Grand angle']].map(([k, x]) => `<button class="puce" data-a="fov:${k}" aria-pressed="${(ui.fov || 0) === k}">${x}</button>`).join('')}</div><p>« Comme l’œil » couvre ce que l’on regarde vraiment, environ 50°. « Taille réelle » fait de l’écran une fenêtre tenue à 40 cm : les astres y ont la taille qu’ils auraient dans le ciel.</p><label for="ecl">Éclat des planètes vues de loin : <span id="eclv">${eclT()}</span></label><input id="ecl" type="range" min="0" max="2" step=".1" value="${ui.ecl}"><h3>Photo</h3><p>${PHOTO ? 'Une image de qualité d’impression, à 300 dpi, sans bouton, sans nom et sans ligne d’orbite. Elle garde les proportions de votre écran. Le bouton appareil photo est aussi là quand les menus sont cachés.' : 'Cache les menus pour profiter de la vue. Les photos en haute qualité se prennent dans l’application.'}</p>${PHOTO ? `<div class="puces">${Object.entries(PAPIER).map(([k, x]) => `<button class="puce" data-a="pap:${k}" aria-pressed="${(ui.pap || 'a3') === k}">${x[1]}</button>`).join('')}</div>` : ''}${puces([...(PHOTO ? [['cliche', 'Prendre une photo']] : []), ['nu', 'Cacher les menus']])}<h3>Sources</h3><p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`;
-  const VERSION = '6.1 du 28 décembre 2026';
+  const VERSION = '6.2 du 28 décembre 2026';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
