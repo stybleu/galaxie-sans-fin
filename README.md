@@ -1,10 +1,10 @@
 # Galaxie sans fin
 
-**Voyager sans coupure de la Voie lactée entière jusqu'à un caillou posé au sol, à l'échelle réelle, sur un téléphone ou pc.**
+**Voyager sans coupure de la Voie lactée entière jusqu'à un caillou posé au sol, à l'échelle réelle, sur un téléphone.**
 
 ## ▶ [Jouer maintenant](https://stybleu.github.io/galaxie-sans-fin/)
 
-Gratuit, dans le navigateur, sans compte. Version 6.7.
+Gratuit, dans le navigateur, sans compte. Version 6.8.
 
 [![Lever de soleil sur des crêtes enneigées, sur Terre](photos/cretes-au-lever.webp)](photos/cretes-au-lever-a3.webp)
 
@@ -25,6 +25,7 @@ Toutes ces images sont prises dans le jeu, avec son mode photo. Touchez-en une p
 - **Regarder le temps passer** : nuages, pluie, neige, foudre, aurores, et des brumes qui coulent entre les montagnes au lever du soleil.
 - **Aller très loin** : nébuleuses, pulsars, trous noirs qui courbent la lumière, et le centre de la galaxie.
 - **Prendre des photos** : exposition, profondeur de champ, cadrage, couleurs, jusqu'au format A1 à 300 points par pouce.
+- **Faire des vidéos** : on vole, on filme, et le jeu recalcule chaque image au propre, à 30 ou 60 images par seconde, jusqu'à la 4K, avec sa musique.
 
 ## Installer
 
