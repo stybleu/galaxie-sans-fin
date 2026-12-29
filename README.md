@@ -1,6 +1,6 @@
 # Galaxie sans fin
 
-**Voyager sans coupure de la Voie lactée entière jusqu'à un caillou posé au sol, à l'échelle réelle, sur un téléphone.**
+**Voyager sans coupure de la Voie lactée entière jusqu'à un caillou posé au sol, à l'échelle réelle, sur un téléphone ou pc.**
 
 ## ▶ [Jouer maintenant](https://stybleu.github.io/galaxie-sans-fin/)
 
