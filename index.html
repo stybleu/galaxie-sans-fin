@@ -6694,7 +6694,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -6973,7 +6973,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -7394,7 +7394,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -10161,7 +10161,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -10592,7 +10592,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -12556,7 +12556,7 @@ float epaisseur_air(float X, float h, float mu) {
     if (mu >= 0.0) {
         return x / (x * mu + 1.0) * exp(-h);
     }
-    float x0 = sqrt(max(0.0, 1.0 - mu * mu)) * (X + h);
+    float x0 = max(sqrt(max(0.0, 1.0 - mu * mu)) * (X + h), 1.0);
     return 2.0 * sqrt(x0) * exp(clamp(X - x0, -60.0, 14.0)) - x / (1.0 - x * mu) * exp(-h);
 }
 
@@ -14305,7 +14305,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '9.4 du 30 décembre 2026';
+  const VERSION = '9.5 du 30 décembre 2026';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
