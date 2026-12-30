@@ -11447,7 +11447,6 @@ uniform float gris;
 uniform float fuite;
 uniform float cote;
 uniform vec2 pied;
-uniform float poids;
 uniform vec3 gr;
 uniform vec3 teint;
 uniform sampler2D ph;
@@ -11471,9 +11470,6 @@ void main() {
     float dz = dot(d, rep[2]);
     float cz = dot(c, rep[2]);
     float H = 0.75;
-    if (sorte == 0) {
-        H = mix(0.42, 0.75, cote);
-    }
     if (sorte == 1 || sorte == 2) {
         H = min(0.98, ray + 0.16);
     }
@@ -11512,14 +11508,11 @@ void main() {
             continue;
         }
         vec3 te = t * t;
+        float z = P.z + n.w * 0.10;
+        vec3 g1 = textureLod(ph, vec2(0.5 + z * 0.62, 0.5 - u.y * 0.5), l2).rgb;
+        vec3 g2 = textureLod(ph, vec2(0.5 - z * 0.62, 0.5 - u.x * 0.5), l2).rgb;
+        float f = (max(g1.r, max(g1.g, g1.b)) + 0.12) * (max(g2.r, max(g2.g, g2.b)) + 0.12);
         float n3 = textureLod(br, P * 2.7 + gr * 2.0, 0.0).r;
-        float f = 0.0;
-        if (sorte == 2) {
-            float z = P.z + n.w * 0.10;
-            vec3 g1 = textureLod(ph, vec2(0.5 + z * 0.62, 0.5 - u.y * 0.5), l2).rgb;
-            vec3 g2 = textureLod(ph, vec2(0.5 - z * 0.62, 0.5 - u.x * 0.5), l2).rgb;
-            f = (max(g1.r, max(g1.g, g1.b)) + 0.12) * (max(g2.r, max(g2.g, g2.b)) + 0.12);
-        }
         float den = (0.05 + f * 1.7) * max(0.05, 1.0 + n3 * 1.5 + n.r * 0.9);
         if (sorte == 1) {
             float h = sqrt(max(0.0, ray * ray - r2)) * 0.92;
@@ -11531,26 +11524,7 @@ void main() {
         } else if (sorte == 3) {
             den = cloche(P.z - (smoothstep(0.10, 0.60, v) - 0.5) * 0.34, 0.10) * 3.0 * max(0.1, 1.0 + n3);
         } else {
-            vec3 b = textureLod(ph, vec2(P.x * 0.5 + 0.5, 0.5 - P.y * 0.5), max(lod, 4.6)).rgb;
-            float re = P.z + (max(b.r, max(b.g, b.b)) - 0.40) * 0.42 + n.r * 0.10 + (v - 0.4) * 0.05;
-            den = (cloche(re, 0.045) * 6.5 + cloche(re, 0.20) * 0.12) * max(0.15, 1.0 + n3 * 0.8);
-            te *= 1.25 / (1.0 + 1.1 * max(te.r, max(te.g, te.b)));
-            if (den > 0.10 && cote < 0.99) {
-                float fin = clamp(0.42 - lod * 0.45, 0.0, 1.0) * (1.0 - 0.65 * smoothstep(1.4, 3.2, 0.0 - lod)) * (1.0 - cote);
-                vec3 Q = vec3(P.xy, 0.37);
-                vec4 a1 = textureLod(br, Q * 1.9 + gr * 3.0, 0.0);
-                vec4 a2 = textureLod(br, Q * 5.6 + gr * 4.0 + a1.yzw * 0.16, 0.0);
-                float a3 = textureLod(br, Q * 15.0 + gr * 5.0 + a2.yzw * 0.16, 0.0).r;
-                float c1 = max(0.0, 1.0 - abs(a1.r) * 3.0);
-                float c2 = max(0.0, 1.0 - abs(a2.r) * 3.0);
-                float c3 = max(0.0, 1.0 - abs(a3) * 2.8);
-                float br_l = smoothstep(0.55, 0.95, v);
-                float mo = smoothstep(-0.20, 0.30, a1.a + n.r * 0.5);
-                float clairs = 0.60 + c1 * c1 * (0.50 + 0.30 * br_l) + c2 * c2 * (0.10 + 0.42 * mo) + c3 * c3 * (0.12 + 0.34 * mo);
-                float noirs = smoothstep(0.10, 0.42, a1.g * 0.8 + a2.b * 0.5 + a3 * 0.15);
-                te *= mix(1.0, clairs * (1.0 - noirs * (0.35 + 0.25 * br_l)), fin);
-                te *= mix(vec3(1.0), mix(vec3(1.06, 0.95, 0.92), vec3(0.88, 1.03, 1.06), smoothstep(-0.25, 0.25, a1.b)), br_l * fin);
-            }
+            den *= cloche(P.z + n.g * 0.25, 0.42) * 1.5;
         }
         float k = dot(te, vec3(0.2126, 0.7152, 0.0722)) * 0.3;
         if (cote > 0.01 && sorte != 1) {
@@ -11587,7 +11561,7 @@ void main() {
     col /= mix(max(W, 0.02), plein_n, cote);
     float lu = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(col, vec3(0.86, 1.03, 1.0) * lu, gris);
-    couleur = vec4(col * teint, (1.0 - T) * poids);
+    couleur = vec4(col * teint, 1.0 - T);
 }
 `,
   roche_ombre: `#version 300 es
@@ -12693,8 +12667,8 @@ const Rendu = (() => {
     return C.k >= n ? mx : false;
   }
   let brume = null, brumeB = null; function nebuleuses(L, fin) {
-    if (!L.length) return; const LC = L.filter(o => o.sorte > 7.5 && !o.photo && !o.coq), peint = LC.length && peinsCoeur(LC, fin), vif = LC.length && !peint && !mo; if (vif && L.length > LC.length) { /* le cœur de la galaxie, lourd, se peint en petit ; les autres nébuleuses gardent toute leur finesse */ nebuleuses(LC, fin); return nebuleuses(L.filter(o => !LC.includes(o)), fin); } if (peint) L = L.filter(o => !LC.includes(o)); if (vif) [brume, brumeB] = [brumeB, brume];
-    const f = vif ? (fin ? 3.3 : 3.8) : fin ? 1.5 : 2.3, bw = Math.ceil(cible.w / f), bh = Math.ceil(cible.h / f); if (!brume || brume.w !== bw || brume.h !== bh) { jette(brume); brume = tex2(bw, bh); } vers(brume); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lie(0, T.br, gl.TEXTURE_3D); for (const o of L) { const t = o.photo && image(o.photo); /* sa photo n'est pas encore là, ou l'appareil ne sait pas l'ouvrir : on dessine le gaz calculé, jamais rien */ const u = prend(t ? 'pho' : o.coq ? 'coq' : o.sorte > 7.5 ? 'coe' : 'neb'); i1(u.br, 0); if (t) { lie(1, t.t); i1(u.ph, 1); lie(0, T.br, gl.TEXTURE_3D); gl.uniformMatrix3fv(u.rep, false, o.rep); i1(u.sorte, o.mod); f1(u.ray, o.ray); f1(u.fuite, o.fuite); f1(u.cote, o.cote); f1(u.poids, o.poids ?? 1); gl.uniform2fv(u.pied, o.pied); f1(u.lod, Math.log2(o.pn / Math.max(1, 2 * o.r / f))); } else if (o.coq) { const q = o.coq; f3(u.ro, q.ro); f4(u.fo, q.fo); f3(u.ca, q.ca); f3(u.cb, q.cb); f1(u.opa, q.opa); } else { f1(u.sorte, o.sorte); f1(u.serre, mo ? 2.5 : 1); if (o.reps) ['bn', 'be', 'bo'].forEach((n, i) => gl.uniformMatrix3fv(u[n], false, o.reps[i])); } f3(u.c, o.c); f1(u.Rq, 1); f1(u.plein, Math.hypot(...o.c) < 1.5 ? 1 : 0); f1(u.gris, o.gris); f3(u.gr, o.gr); f3(u.teint, o.teint); quad(); }
+    if (!L.length) return; const LC = L.filter(o => o.sorte > 7.5 && !o.photo && !o.coq), peint = LC.length && peinsCoeur(LC, fin), vif = LC.length && !peint && !mo; if (peint) L = L.filter(o => !LC.includes(o)); if (vif) [brume, brumeB] = [brumeB, brume];
+    const f = vif ? (fin ? 3.3 : 3.8) : fin ? 1.5 : 2.3, bw = Math.ceil(cible.w / f), bh = Math.ceil(cible.h / f); if (!brume || brume.w !== bw || brume.h !== bh) { jette(brume); brume = tex2(bw, bh); } vers(brume); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lie(0, T.br, gl.TEXTURE_3D); for (const o of L) { const t = o.photo && image(o.photo); /* sa photo n'est pas encore là, ou l'appareil ne sait pas l'ouvrir : on dessine le gaz calculé, jamais rien */ const u = prend(t ? 'pho' : o.coq ? 'coq' : o.sorte > 7.5 ? 'coe' : 'neb'); i1(u.br, 0); if (t) { lie(1, t.t); i1(u.ph, 1); lie(0, T.br, gl.TEXTURE_3D); gl.uniformMatrix3fv(u.rep, false, o.rep); i1(u.sorte, o.mod); f1(u.ray, o.ray); f1(u.fuite, o.fuite); f1(u.cote, o.cote); gl.uniform2fv(u.pied, o.pied); f1(u.lod, Math.max(0, Math.log2(o.pn / Math.max(1, 2 * o.r / f)))); } else if (o.coq) { const q = o.coq; f3(u.ro, q.ro); f4(u.fo, q.fo); f3(u.ca, q.ca); f3(u.cb, q.cb); f1(u.opa, q.opa); } else { f1(u.sorte, o.sorte); f1(u.serre, mo ? 2.5 : 1); if (o.reps) ['bn', 'be', 'bo'].forEach((n, i) => gl.uniformMatrix3fv(u[n], false, o.reps[i])); } f3(u.c, o.c); f1(u.Rq, 1); f1(u.plein, Math.hypot(...o.c) < 1.5 ? 1 : 0); f1(u.gris, o.gris); f3(u.gr, o.gr); f3(u.teint, o.teint); quad(); }
     if (peint) { const u = prend('cpe'); lie(1, coeurC.t, gl.TEXTURE_CUBE_MAP); i1(u.cu, 1); f1(u.fo, peint); f3(u.c, [0, 0, 1]); f1(u.Rq, 1); f1(u.plein, 1); quad(); }
     versP(cible); { const u = prend('cop'); if (mo) f4(u.tn, [0, 0, 0, 0]); } lie(0, brume.t); i1(P.cop.u.t, 0); quad(); vers(cible); if (vif) [brume, brumeB] = [brumeB, brume];
   }
@@ -13588,16 +13562,6 @@ const Video = (() => {
   const enFace = (q, v, d) => {
     const o = sys.S.obj; if (o && o.mere === q && d < q.R * 1.5) { const w = v.map((x, i) => x + o.pos[i] - q.pos[i]), l = len(w) || 1, z = Math.max(.02, dot(w, o.rep.slice(6)) / q.R); return { fuite: 1 / z, cote: lisse((.985 + dot(w, o.face) / l) / .35), pied: [-dot(v, q.rep.slice(0, 3)) / q.R, -dot(v, q.rep.slice(3, 6)) / q.R] }; }
     const cs = d ? -dot(v, q.face) / d : 1; return { fuite: Math.min(1 / 3.2, q.R / d), cote: Math.max(lisse((.985 - cs) / .16), 1 - lisse((d / q.R - .5) / 1.3)), pied: [0, 0] }; };
-  /* Une nébuleuse n'a été photographiée que d'un seul côté. Six nappes en relief, tournées comme les faces d'un dé rond, la montrent : la première est
-     la vraie photo, vue de la Terre ; les autres la reprennent de biais. On voit toujours la mieux tournée vers nous, fondue avec la suivante */
-  const POSES = q => q.poses || (q.poses = [0, 1, 2, 3, 4, 5].map(k => { if (!k) return q.rep; const r = q.rep.slice(0, 3), u = q.rep.slice(3, 6), F = q.rep.slice(6, 9), a = (k - 1) * 1.2566371, ax = norm(add(mul(F, -.4472136), add(mul(r, Math.cos(a)), u, Math.sin(a)), .8944272)), f = mul(ax, -1), h = norm(sub(u, mul(f, dot(u, f)))); return [...croix(f, h), ...h, ...f]; }));
-  const faces = (q, v, d, dehors) => {
-    if (!q.photo) return [{ rep: q.rep }]; if (q.mod !== 0 && q.mod !== 3) return [{ rep: q.rep, ...enFace(q, v, d) }];
-    if (!dehors && sys.S.obj && sys.S.obj.mere === q && d < q.R * 1.5) { /* un détail que l'on visite dans une plus grande : vu de la Terre, les deux photos s'emboîtent ; de côté, on est dans le gaz de la grande */ const e = enFace(q, v, d), k = e.cote; return [...(k < .99 ? [{ rep: q.rep, ...e, cote: 0, poids: 1 - k }] : []), ...(k > .01 ? faces(q, v, d, true).map(z => ({ ...z, poids: z.poids * k })) : [])]; }
-    const o = mul(v, -1 / Math.max(d, 1e-9)), L = POSES(q).map(p => [-dot(o, p.slice(6, 9)), p]).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])), t = Math.abs(L[2][0]), w = [0, 1].map(i => (Math.abs(L[i][0]) - t) ** 7), s = w[0] + w[1] || 1, dedans = 1 - lisse((d / q.R - .35) / .85), fu = Math.min(1 / 3.2, q.R / Math.max(d, 1e-9));
-    /* chaque nappe se tourne un peu vers nous : elle reste lisible, et le relief glisse encore quand on tourne autour */ const u = q.rep.slice(3, 6), tourn = (p, c) => { const f = norm(add(p.slice(6, 9), mul(o, -Math.sign(c || 1)), 1.6)), h = norm(sub(u, mul(f, dot(u, f)))); return [...croix(f, h), ...h, ...f]; };
-    return [0, 1].filter(i => w[i] / s > .01).map(i => ({ rep: tourn(L[i][1], L[i][0]), poids: w[i] / s, fuite: Math.sign(L[i][0] || 1) * fu, cote: dedans, pied: [0, 0] }));
-  };
   const MW = .07, VOIR = .6; // l'éclat de la Voie lactée (21 magnitudes par seconde d'arc carrée) dans l'unité de l'image
   const AMAX = 1e6;
   let ui = { hud: true, plus: false, nuv: true, bru: true, atm: true, ann: true, orb: true, noms: true, qual: 'auto', v: 300, arr: false, pause: false, expo: 'reel', ev: 0, nord: false, inv: false, dop: '1', reg: false, avant: null, rec: [], vect: true, ast: true, com: true, aur: true, ora: true, ecl: 1, fov: 0, mus: true, vol: .6, amb: true, vola: .7, mto: true, air: 'auto', amin: 50, amax: 1e6, cons: false }, carnet = [], sys = null, t = mnt(), tm = 0, sel = null, mode = 'orbite', ref = -1, off = [0, 0, 1e6], B = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }, trip = null, apres = null, pan = null, gaz = 0, vkm = 0, posA = null, pret = false, auto = 2, lent = .02, n = 0, prev = 0, dernier = [0, 0], decal = 0;
@@ -13941,7 +13905,7 @@ const Video = (() => {
     const derriere = v => { const l = len(v); return gros.some(q => q.r > 8 && dot(q.c, v) > q.d * l * Math.sqrt(Math.max(0, 1 - (q.b.R / q.d) ** 2))); };
     let table = null; const amas = [], neb = []; if (C.TOUT.n) { const o = C.SOL.map((x, i) => x - g[i]); if (len(o) < 60000) table = { tab: C.TOUT.th, vi: C.TOUT.vh, vv: C.TOUT.vv, off: o, cache: S.rang >= 0 && S.id[0] !== 'C' ? S.rang : -1 };
       const T0 = C.TOUT.tab; if (ui.noms && !trip && table) for (const i of C.TOUT.noms) { const x = T0[i * 7] + o[0], y = T0[i * 7 + 1] + o[1], z = T0[i * 7 + 2] + o[2], d = x * x + y * y + z * z, I = T0[i * 7 + 3] / d; if (I > .012 || d < 60) { const id = C.idT(i); if (id !== S.id) cand.push({ nom: C.nomT(i), v: [x, y, z], I, id }); } }
-      let faits = 0; const vus = []; for (const q of C.OBJ) { if (dure(q) < .02) continue; const v = sub(q.pos, g), d = len(v), r = q.R / d / px; if (r < 1.2 || d > q.R && dot(v, V0.f) < -q.R) continue; vus.push({ q, v, d, r }); } vus.sort((a, b) => b.r - a.r); for (const { q, v, d, r } of vus) { if (q.amas) { if (!q.tab && faits++ > 0 && !window.__sync) continue; C.amasDe(q); if (amas.length < 40) amas.push({ o: q, off: v, cache: S.id.startsWith('C' + q.i + '.') ? S.rang : -1 }); } else if (q.sorte >= 0 && !q.dans && neb.length < 14) { let c = mul(v, 1 / q.R), D = 1; if (dv && d > q.R) { const a = C.aberre(v, q.R); c = mul(a.c, 1 / q.R); D = a.D; } const cr = x => 10 ** (-.4 * x), g0 = q.photo ? 1 : [.7, .7, .5, .6][q.sorte], /* de près, une nébuleuse pâle est un peu renforcée, sinon on arrive devant du noir */ pr = lisse((r / R.dpr - 25) / 90), sbV = x => x > 18.4 ? x - pr * .72 * (x - 18.4) : x, f = clamp((r - 1.2) / 2, 0, 1) * g0 * dure(q) * (reel ? MW * cr(sbV(q.sb) - 21) * ciel : VOIR * cr(q.sbm - 21) ** .13 * cr(q.sb - q.sbm)); for (const z of faces(q, v, d)) neb.push({ c, r, photo: q.photo, mod: q.mod, ray: q.ray, ...z, pn: q.pn, sorte: q.sorte, gr: q.gr, gris: reel ? lisse((q.sbm - 13) / 7) * (.82 - .42 * pr) : 0, teint: (D === 1 ? [1, 1, 1] : C.decale(6000, D).c).map(x => x * f * (z.poids ?? 1)) }); } if (ui.noms && !trip && r / R.dpr > 20 && d > q.R * 1.3 && S.obj !== q) objets.push({ q, v, r }); } for (const q of [...(jets ||= C.jets()), ...croisees(S)]) { if (q.vue === false) continue; const v = sub(q.pos, g), d = len(v), r = q.R / d / px; if (r > 1.2 && !(d > q.R && dot(v, V0.f) < -q.R)) { const f = clamp((r - 1.2) / 2, 0, 1) * (reel ? MW * 10 ** (-.4 * (q.coq ? q.sb - 1.6 * lisse((r / R.dpr - 25) / 90) : q.sb) + 8.4) * ciel : VOIR * 10 ** (-.4 * (q.sbm - 21) * .13)); /* tout près de l'étoile, éblouissante, sa coquille ne se voit plus : on ne la calcule pas */ if (!q.coq || f > 1.5e-4) neb.unshift({ c: mul(v, 1 / q.R), r, R: q.R, coq: q.coq, sorte: q.sorte, gr: q.gr, reps: q.reps, gris: 0, teint: [f, f, f] }); } } neb.reverse(); }
+      let faits = 0; const vus = []; for (const q of C.OBJ) { if (dure(q) < .02) continue; const v = sub(q.pos, g), d = len(v), r = q.R / d / px; if (r < 1.2 || d > q.R && dot(v, V0.f) < -q.R) continue; vus.push({ q, v, d, r }); } vus.sort((a, b) => b.r - a.r); for (const { q, v, d, r } of vus) { if (q.amas) { if (!q.tab && faits++ > 0 && !window.__sync) continue; C.amasDe(q); if (amas.length < 40) amas.push({ o: q, off: v, cache: S.id.startsWith('C' + q.i + '.') ? S.rang : -1 }); } else if (q.sorte >= 0 && !q.dans && neb.length < 14) { let c = mul(v, 1 / q.R), D = 1; if (dv && d > q.R) { const a = C.aberre(v, q.R); c = mul(a.c, 1 / q.R); D = a.D; } const cr = x => 10 ** (-.4 * x), g0 = q.photo ? 1 : [.7, .7, .5, .6][q.sorte], /* de près, une nébuleuse pâle est un peu renforcée, sinon on arrive devant du noir */ pr = lisse((r / R.dpr - 25) / 90), sbV = x => x > 18.4 ? x - pr * .72 * (x - 18.4) : x, f = clamp((r - 1.2) / 2, 0, 1) * g0 * dure(q) * (reel ? MW * cr(sbV(q.sb) - 21) * ciel : VOIR * cr(q.sbm - 21) ** .13 * cr(q.sb - q.sbm)); neb.push({ c, r, photo: q.photo, mod: q.mod, ray: q.ray, ...(q.photo ? enFace(q, v, d) : {}), pn: q.pn, rep: q.rep, sorte: q.sorte, gr: q.gr, gris: reel ? lisse((q.sbm - 13) / 7) * (.82 - .42 * pr) : 0, teint: (D === 1 ? [1, 1, 1] : C.decale(6000, D).c).map(x => x * f) }); } if (ui.noms && !trip && r / R.dpr > 20 && d > q.R * 1.3 && S.obj !== q) objets.push({ q, v, r }); } for (const q of [...(jets ||= C.jets()), ...croisees(S)]) { if (q.vue === false) continue; const v = sub(q.pos, g), d = len(v), r = q.R / d / px; if (r > 1.2 && !(d > q.R && dot(v, V0.f) < -q.R)) { const f = clamp((r - 1.2) / 2, 0, 1) * (reel ? MW * 10 ** (-.4 * (q.coq ? q.sb - 1.6 * lisse((r / R.dpr - 25) / 90) : q.sb) + 8.4) * ciel : VOIR * 10 ** (-.4 * (q.sbm - 21) * .13)); /* tout près de l'étoile, éblouissante, sa coquille ne se voit plus : on ne la calcule pas */ if (!q.coq || f > 1.5e-4) neb.unshift({ c: mul(v, 1 / q.R), r, R: q.R, coq: q.coq, sorte: q.sorte, gr: q.gr, reps: q.reps, gris: 0, teint: [f, f, f] }); } } neb.reverse(); }
     /* La pose de chaque lueur : la comète que l'on visite est éclaircie comme en photo, la poussière d'une ceinture seulement loin de tout monde.
        Du sol, c'est la lumière zodiacale : rien de jour, une lueur pâle dans la nuit noire */
     const hv = ref >= 0 ? len(off) / rayon(ref) - 1 : 99, loinV = lisse((hv - .3) / 6), poseO = o => o.voile ? o.large ? Math.max(E, 9000 ** loinV) : E : o.b.i === ref ? Math.max(E, 9000) : E, poseA = Math.max(E, ...com.map(poseO)), nuitV = C.expo[5] > 0 ? 1 - C.expo[5] * lisse((dot(norm(off), norm(mul(p, -1))) + .25) / .2) : 1;
@@ -14046,7 +14010,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '8.5 du 30 décembre 2026';
+  const VERSION = '8.4 du 30 décembre 2026';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
