@@ -7402,6 +7402,7 @@ uniform float pres;
 uniform float gaz;
 uniform vec4 sil[2];
 uniform vec4 sih;
+uniform float flu;
 uniform vec4 lune;
 uniform vec4 lu[4];
 uniform float al;
@@ -7417,12 +7418,15 @@ float le_long(float a, vec4 s) {
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
     float av = q > 0.0 ? -x : x;
     if (av <= 0.0) {
-        return vec2(0.0, 1.0);
+        float z = -av / w - 1.15;
+        float de = w / max(abs(q), w);
+        float g = exp(-z * z / (z < 0.0 ? 0.18 : 1.1)) * de * de * de;
+        return vec2(-0.20 * w * g, 1.0 - 0.22 * g);
     }
     float ds = max(abs(q), w * 0.7);
     float la = 9.424778 * ds;
     float f = 6.2831853 * av / la;
-    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * min(av / (la * 0.25), 1.0);
+    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * (1.0 - exp(-f * f * 0.45));
     float se = 1.0 / clamp(1.0 - k * f / ds * cos(f), 0.45, 2.2);
     return vec2(k * sin(f), mix(1.0, se, smoothstep(1.2, 0.3, fw * f / ds)));
 }
@@ -7456,6 +7460,19 @@ float ombre_lunes(vec3 w, vec3 L, float al, float net) {
     return o;
 }
 
+float coule_bord(float q0, float x, float w, float H, float fl, float fw, sampler3D br) {
+    float e = abs(q0) - w;
+    float z = abs(x) / w;
+    float k = exp(-max(e, 0.0) / (w * 0.40)) * smoothstep(16.0, 5.0, z) * smoothstep(H * 0.7, H * 0.12, fw);
+    if (H <= 0.0 || k < 0.02) {
+        return 1.0;
+    }
+    float av = q0 > 0.0 ? -x : x;
+    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
+    return clamp(1.0 + 0.95 * k * n, 0.35, 1.8);
+}
+
 vec3 voile_lune(float q, float x, float w) {
     float av = q > 0.0 ? -x : x;
     if (av <= 0.0) {
@@ -7463,7 +7480,7 @@ vec3 voile_lune(float q, float x, float w) {
     }
     float ds = max(abs(q), w * 0.7);
     float f = 0.6666667 * av / ds;
-    float g = w * w / (ds * ds) * exp(-f / 26.0) * min(f * 0.55, 1.0);
+    float g = w * w / (ds * ds) * exp(-f / 26.0) * (1.0 - exp(-f * f * 0.45));
     return vec3(g * sin(f + 0.7), g, f);
 }
 
@@ -7587,6 +7604,12 @@ void main() {
     float vv = dot(-d, rep[1]);
     float op = clamp(t.a * an.z * gr, 0.0, 1.0);
     op *= vi.x * vi.y;
+    if (sih.x > 0.0) {
+        op *= coule_bord(r2 - sil[0].x, le_long(an2, sil[0]), sil[0].y, sih.x, flu, fw, br);
+        if (sih.y > 0.0) {
+            op *= coule_bord(r2 - sil[1].x, le_long(an2, sil[1]), sil[1].y, sih.y, flu, fw, br);
+        }
+    }
     float rp = 1.0;
     if (sih.z + sih.w > 0.0) {
         rp = reste_plat(r, an2, sil[0], sih.z, px * l) * reste_plat(r, an2, sil[1], sih.w, px * l);
@@ -7641,31 +7664,101 @@ uniform float amb;
 uniform vec3 nat;
 uniform vec4 sil[2];
 uniform vec4 sih;
+uniform float flu;
 uniform vec4 lune;
 uniform vec4 lu[4];
 uniform float al;
+uniform mat3 vm;
+uniform vec4 vo;
+uniform vec4 vl;
 uniform int nk;
 uniform int np;
 uniform sampler2D ta;
 uniform sampler3D br;
 
-float le_long(float a, vec4 s) {
-    float da = a - s.z;
-    da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
-    return da * s.x * (s.w > 0.0 ? 1.0 : -1.0);
+vec3 voile_lune(float q, float x, float w) {
+    float av = q > 0.0 ? -x : x;
+    if (av <= 0.0) {
+        return vec3(0.0);
+    }
+    float ds = max(abs(q), w * 0.7);
+    float f = 0.6666667 * av / ds;
+    float g = w * w / (ds * ds) * exp(-f / 26.0) * (1.0 - exp(-f * f * 0.45));
+    return vec3(g * sin(f + 0.7), g, f);
 }
 
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
     float av = q > 0.0 ? -x : x;
     if (av <= 0.0) {
-        return vec2(0.0, 1.0);
+        float z = -av / w - 1.15;
+        float de = w / max(abs(q), w);
+        float g = exp(-z * z / (z < 0.0 ? 0.18 : 1.1)) * de * de * de;
+        return vec2(-0.20 * w * g, 1.0 - 0.22 * g);
     }
     float ds = max(abs(q), w * 0.7);
     float la = 9.424778 * ds;
     float f = 6.2831853 * av / la;
-    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * min(av / (la * 0.25), 1.0);
+    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * (1.0 - exp(-f * f * 0.45));
     float se = 1.0 / clamp(1.0 - k * f / ds * cos(f), 0.45, 2.2);
     return vec2(k * sin(f), mix(1.0, se, smoothstep(1.2, 0.3, fw * f / ds)));
+}
+
+float part_voile(vec3 v, float q, float w, float fw) {
+    return smoothstep(0.03, 0.17, v.y) * smoothstep(2.4, 1.2, fw * v.z / max(abs(q), w * 0.7));
+}
+
+float premier_voile(vec3 o, vec3 d, vec4 v, float loin, float px) {
+    float a0 = v.x;
+    float w = v.y;
+    float H = v.z;
+    float dy = abs(d.y) > 1e-4 ? d.y : 1e-4;
+    float t0 = (H * 1.02 - o.y) / dy;
+    float t1 = (-H * 1.02 - o.y) / dy;
+    float t = max(min(t0, t1), 0.0);
+    float fin = min(max(t0, t1), loin);
+    float hz = length(d.xz);
+    float F0 = 0.0;
+    float tp = -1.0;
+    for (int i = 0; i < 64; i++) {
+        if (t >= fin) {
+            break;
+        }
+        vec3 p = o + d * t;
+        float q = (2.0 * a0 * p.z + p.z * p.z + p.x * p.x) / (length(vec2(a0 + p.z, p.x)) + a0);
+        vec3 k = voile_lune(q, p.x, w);
+        float F = p.y - H * k.x;
+        if (tp >= 0.0 && F * F0 < 0.0) {
+            float ta = tp;
+            float tb = t;
+            vec3 p3 = p;
+            float q3 = q;
+            for (int j = 0; j < 7; j++) {
+                float tm = 0.5 * (ta + tb);
+                p3 = o + d * tm;
+                q3 = (2.0 * a0 * p3.z + p3.z * p3.z + p3.x * p3.x) / (length(vec2(a0 + p3.z, p3.x)) + a0);
+                if ((p3.y - H * voile_lune(q3, p3.x, w).x) * F0 > 0.0) {
+                    ta = tm;
+                } else {
+                    tb = tm;
+                }
+            }
+            if (abs(q3) - w - vague_lune(q3, p3.x, w, v.w, 0.0).x > 0.0) {
+                return part_voile(voile_lune(q3, p3.x, w), q3, w, px * tb) > 0.5 ? tb : -1.0;
+            }
+        }
+        F0 = F;
+        tp = t;
+        float ds = max(abs(q), w * 0.7);
+        float de = max(w - v.w * 1.05 - abs(q), abs(q) - w * 5.4);
+        t += de > w * 0.02 ? de / hz : max(abs(F) / (abs(dy) + hz * H * k.y * (0.75 * k.z + 1.4) / ds + 1e-4) * 0.9, max(px * t * 0.5, H * 0.01));
+    }
+    return -1.0;
+}
+
+float le_long(float a, vec4 s) {
+    float da = a - s.z;
+    da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
+    return da * s.x * (s.w > 0.0 ? 1.0 : -1.0);
 }
 
 vec3 sillon(float r, float a, vec4 s, float fw) {
@@ -7679,21 +7772,6 @@ vec3 sillon(float r, float a, vec4 s, float fw) {
     return vec3(mix(1.0, smoothstep(-t, t, e), min(1.0, s.y * 1.5 / t)), v.y, r - (q > 0.0 ? v.x : -v.x));
 }
 
-vec3 voile_lune(float q, float x, float w) {
-    float av = q > 0.0 ? -x : x;
-    if (av <= 0.0) {
-        return vec3(0.0);
-    }
-    float ds = max(abs(q), w * 0.7);
-    float f = 0.6666667 * av / ds;
-    float g = w * w / (ds * ds) * exp(-f / 26.0) * min(f * 0.55, 1.0);
-    return vec3(g * sin(f + 0.7), g, f);
-}
-
-float part_voile(vec3 v, float q, float w, float fw) {
-    return smoothstep(0.03, 0.17, v.y) * smoothstep(2.4, 1.2, fw * v.z / max(abs(q), w * 0.7));
-}
-
 float reste_plat(float r, float a, vec4 s, float fo, float fw) {
     if (fo <= 0.0 || s.y <= 0.0) {
         return 1.0;
@@ -7703,6 +7781,19 @@ float reste_plat(float r, float a, vec4 s, float fo, float fw) {
         return 1.0;
     }
     return 1.0 - fo * part_voile(voile_lune(q, le_long(a, s), s.y), q, s.y, fw);
+}
+
+float coule_bord(float q0, float x, float w, float H, float fl, float fw, sampler3D br) {
+    float e = abs(q0) - w;
+    float z = abs(x) / w;
+    float k = exp(-max(e, 0.0) / (w * 0.40)) * smoothstep(16.0, 5.0, z) * smoothstep(H * 0.7, H * 0.12, fw);
+    if (H <= 0.0 || k < 0.02) {
+        return 1.0;
+    }
+    float av = q0 > 0.0 ? -x : x;
+    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
+    return clamp(1.0 + 0.95 * k * n, 0.35, 1.8);
 }
 
 float bloc_part(int k, float op) {
@@ -7866,6 +7957,22 @@ void main() {
     if (abs(dy) < 1e-5) {
         dy = dy >= 0.0 ? 1e-5 : -1e-5;
     }
+    bool sv = vo.w > 0.5;
+    float tv = -1.0;
+    float hv = 0.0;
+    vec2 pv = vec2(0.0);
+    if (sv) {
+        vec3 dl = normalize(w) * vm;
+        tv = premier_voile(vo.xyz, dl, vl, 1.3 / px, px);
+        if (tv < 0.0) {
+            discard;
+        }
+        vec3 p = vo.xyz + dl * tv;
+        float q = (2.0 * vl.x * p.z + p.z * p.z + p.x * p.x) / (length(vec2(vl.x + p.z, p.x)) + vl.x);
+        float ep = vl.y * 0.004;
+        hv = voile_lune(q, p.x, vl.y).x * vl.z;
+        pv = (vm[0] * re).xz * ((voile_lune(q, p.x + ep, vl.y).x * vl.z - hv) / ep) + (vm[2] * re).xz * ((voile_lune(q + ep, p.x, vl.y).x * vl.z - hv) / ep);
+    }
     float ts = -ht / dy;
     float bout = 1e9;
     if (lune.w > 0.5) {
@@ -7876,6 +7983,17 @@ void main() {
         if (ts > bout) {
             ts = -1.0;
         }
+    }
+    if (sv) {
+        if (ts > 0.0 && ts < tv) {
+            vec2 Q = -C.xz + d.xz * ts / R;
+            float an2 = atan(Q.y, Q.x);
+            float rq = length(Q);
+            if (rq > an.x && rq < an.y && sillon(rq, an2, sil[0], 0.0).x * sillon(rq, an2, sil[1], 0.0).x * reste_plat(rq, an2, sil[0], sih.z, 0.0) * reste_plat(rq, an2, sil[1], sih.w, 0.0) > 0.5) {
+                discard;
+            }
+        }
+        ts = -1.0;
     }
     float su = 0.0;
     vec3 nappe = vec3(0.0);
@@ -7910,6 +8028,12 @@ void main() {
             }
             op = clamp(t.a * an.z * gr, 0.0, 1.0);
             op *= vi.x * vi.y;
+            if (sih.x > 0.0) {
+                op *= coule_bord(vi.z - sil[0].x, le_long(an2, sil[0]), sil[0].y, sih.x, flu, fw / R, br);
+                if (sih.y > 0.0) {
+                    op *= coule_bord(vi.z - sil[1].x, le_long(an2, sil[1]), sil[1].y, sih.y, flu, fw / R, br);
+                }
+            }
             float rp = 1.0;
             if (sih.z + sih.w > 0.0) {
                 rp = reste_plat(length(Q), an2, sil[0], sih.z, px * ts / R) * reste_plat(length(Q), an2, sil[1], sih.w, px * ts / R);
@@ -7948,14 +8072,14 @@ void main() {
         }
     }
     float tg = 0.0;
-    if (sil[0].y > 0.0) {
+    if (sil[0].y > 0.0 && !sv) {
         vec2 q0 = -C.xz;
         float rc = length(q0);
         vec2 dh = d.xz / R;
         float aa = max(dot(dh, dh), 1e-20);
         float bb = dot(q0, dh);
         for (int i = 0; i < 2; i++) {
-            float bo = sil[i].y - abs(sil[i].w);
+            float bo = sil[i].y - max(abs(sil[i].w), sil[i].y * 0.21);
             if (bo > 0.0 && abs(rc - sil[i].x) < bo) {
                 float r1 = sil[i].x + bo;
                 float r2 = sil[i].x - bo;
@@ -7981,8 +8105,13 @@ void main() {
             break;
         }
         float H = s * 0.68;
-        float t0 = (H - ht) / dy;
-        float t1 = (-H - ht) / dy;
+        float dp = dy - dot(pv, d.xz);
+        if (abs(dp) < 1e-5) {
+            dp = 1e-5;
+        }
+        float hp = ht - hv + dot(pv, d.xz) * tv;
+        float t0 = (H - hp) / dp;
+        float t1 = (-H - hp) / dp;
         if (t0 > t1) {
             float t2 = t0;
             t0 = t1;
@@ -8012,6 +8141,9 @@ void main() {
                     vec4 b = bloc_ici(ce + g[k].zw, float(k), de);
                     if (b.w > 0.0) {
                         vec3 o = vec3((ce.x + b.x - g[k].x) * s, b.y * s - ht, (ce.y + b.z - g[k].y) * s);
+                        if (sv) {
+                            o.y += hv + dot(pv, o.xz - d.xz * tv);
+                        }
                         float q = dot(o, d);
                         vec3 pe = o - d * q;
                         float rr = b.w * s;
@@ -8021,7 +8153,9 @@ void main() {
                         if (sil[0].y > 0.0 && b2 < 1.0) {
                             vec2 Rb = -C.xz + o.xz / R;
                             float ab = atan(Rb.y, Rb.x);
-                            vide = sillon(length(Rb), ab, sil[0], 0.0).x * sillon(length(Rb), ab, sil[1], 0.0).x * reste_plat(length(Rb), ab, sil[0], sih.z, 0.0) * reste_plat(length(Rb), ab, sil[1], sih.w, 0.0) < 0.5;
+                            vide = sillon(length(Rb), ab, sil[0], 0.0).x * sillon(length(Rb), ab, sil[1], 0.0).x < 0.5;
+                            float pl = reste_plat(length(Rb), ab, sil[0], sih.z, 0.0) * reste_plat(length(Rb), ab, sil[1], sih.w, 0.0);
+                            vide = vide || pl > 0.5 == sv;
                         }
                         if (b2 < 1.0 && q > 0.0 && gros > 0.5 && !vide) {
                             vec3 h3 = hasard(vec3(ce + g[k].zw, float(k) * 7.0 + 5.0));
@@ -8079,7 +8213,8 @@ void main() {
         nn = normalize(k1 * roc(p + k1 * ep, gg, detail, br) + k2 * roc(p + k2 * ep, gg, detail, br) + k3 * roc(p + k3 * ep, gg, detail, br) + k4 * roc(p + k4 * ep, gg, detail, br));
         vec3 lb = tourne_bloc(l, gg, tm);
         float nl = max(dot(nn, lb), 0.0);
-        float hy = P.y + ht;
+        float hy = P.y + ht - (sv ? hv + dot(pv, P.xz - d.xz * tv) : 0.0);
+        vec3 Pp = vec3(P.x, hy - ht, P.z);
         float sz = 1.6;
         for (int k = 0; k < 6; k++) {
             if (k == kk) {
@@ -8089,9 +8224,9 @@ void main() {
         }
         float oc = 1.0;
         if (nl > 0.0 || ph > 0.3) {
-            oc = ombre_blocs(P, l, sz, float(kk), g[kk], ht, den, NO);
+            oc = ombre_blocs(Pp, l, sz, float(kk), g[kk], ht, den, NO);
             if (kk > 0) {
-                oc *= ombre_blocs(P, l, sz * 4.0, float(kk - 1), g[kk - 1], ht, bloc_part(kk - 1, min(op + 0.4, 1.0)), 3);
+                oc *= ombre_blocs(Pp, l, sz * 4.0, float(kk - 1), g[kk - 1], ht, bloc_part(kk - 1, min(op + 0.4, 1.0)), 3);
             }
         }
         if (lu[0].w > 0.0) {
@@ -8123,6 +8258,23 @@ void main() {
     }
     vec3 col = vec3(0.0);
     float a = 0.0;
+    if (sv) {
+        float oc = 1.0;
+        float s2 = 1.6;
+        for (int k = 0; k < 6; k++) {
+            if (k >= nk || nat.z > 0.5) {
+                break;
+            }
+            float net = smoothstep(1.0, 0.35, px * tv / (s2 * 0.25));
+            if (net > 0.0) {
+                oc *= mix(1.0, mix(0.30, 1.0, ombre_blocs(vec3(d.x * tv, -ht, d.z * tv), l, s2, float(k), g[k], ht, bloc_part(k, 0.8), NP)), net);
+            }
+            s2 *= 0.25;
+        }
+        float hb = ha * (pr > tv ? 0.15 : 1.0);
+        couleur = vec4(bl * hb, hb + (1.0 - hb) * (1.0 - oc) * 0.85);
+        return;
+    }
     if (ts > 0.0 && ts < pr) {
         col = nappe * no + bl * ha * (1.0 - no);
     } else {
@@ -8156,6 +8308,7 @@ uniform float ym;
 uniform float px;
 uniform float amb;
 uniform float fo;
+uniform float flu;
 uniform int np;
 uniform sampler2D ta;
 uniform sampler3D br;
@@ -8167,12 +8320,15 @@ float vers_avant(float ph) {
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
     float av = q > 0.0 ? -x : x;
     if (av <= 0.0) {
-        return vec2(0.0, 1.0);
+        float z = -av / w - 1.15;
+        float de = w / max(abs(q), w);
+        float g = exp(-z * z / (z < 0.0 ? 0.18 : 1.1)) * de * de * de;
+        return vec2(-0.20 * w * g, 1.0 - 0.22 * g);
     }
     float ds = max(abs(q), w * 0.7);
     float la = 9.424778 * ds;
     float f = 6.2831853 * av / la;
-    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * min(av / (la * 0.25), 1.0);
+    float k = A * w * w / (ds * ds) * exp(-av / (la * 5.0)) * (1.0 - exp(-f * f * 0.45));
     float se = 1.0 / clamp(1.0 - k * f / ds * cos(f), 0.45, 2.2);
     return vec2(k * sin(f), mix(1.0, se, smoothstep(1.2, 0.3, fw * f / ds)));
 }
@@ -8184,12 +8340,25 @@ vec3 voile_lune(float q, float x, float w) {
     }
     float ds = max(abs(q), w * 0.7);
     float f = 0.6666667 * av / ds;
-    float g = w * w / (ds * ds) * exp(-f / 26.0) * min(f * 0.55, 1.0);
+    float g = w * w / (ds * ds) * exp(-f / 26.0) * (1.0 - exp(-f * f * 0.45));
     return vec3(g * sin(f + 0.7), g, f);
 }
 
 float part_voile(vec3 v, float q, float w, float fw) {
     return smoothstep(0.03, 0.17, v.y) * smoothstep(2.4, 1.2, fw * v.z / max(abs(q), w * 0.7));
+}
+
+float coule_bord(float q0, float x, float w, float H, float fl, float fw, sampler3D br) {
+    float e = abs(q0) - w;
+    float z = abs(x) / w;
+    float k = exp(-max(e, 0.0) / (w * 0.40)) * smoothstep(16.0, 5.0, z) * smoothstep(H * 0.7, H * 0.12, fw);
+    if (H <= 0.0 || k < 0.02) {
+        return 1.0;
+    }
+    float av = q0 > 0.0 ? -x : x;
+    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
+    return clamp(1.0 + 0.95 * k * n, 0.35, 1.8);
 }
 
 float anneau_lumiere(float op, float ll, float vv, float ph) {
@@ -8205,6 +8374,14 @@ float anneau_lumiere(float op, float ll, float vv, float ph) {
 float bloc_part(int k, float op) {
     float p = k == 0 ? 0.012 : k == 1 ? 0.06 : k == 2 ? 0.24 : k == 3 ? 0.60 : k == 4 ? 0.86 : 0.96;
     return p * smoothstep(0.02, 0.45, op);
+}
+
+float ombre_moyenne(float op, float ph) {
+    float m = 0.90;
+    for (int k = 0; k < 6; k++) {
+        m *= 1.0 - 0.24 * bloc_part(k, op) * smoothstep(0.35, 0.8, ph);
+    }
+    return m;
 }
 
 uvec3 pcg(uvec3 v) {
@@ -8223,42 +8400,44 @@ vec3 hasard(vec3 p) {
     return vec3(pcg(uvec3(ivec3(floor(p)) + ivec3(1048576)))) * (1.0 / 4294967296.0);
 }
 
-vec3 trainee(float q, float x, float y, float R, float w, float ym, float fin, float px, sampler3D br) {
+vec4 trainee(float q, float x, float y, float R, float w, float A, float ym, float fl, float fin, float px, float vy, sampler3D br) {
     float a = abs(q);
     float lo = w * 1.10 - R * 0.55;
     float u = clamp((a - R * 0.55) / lo, 0.0, 1.0);
     float co = q > 0.0 ? 0.0 : 2.4;
-    float ra = R * (0.11 + 0.62 * u * (0.45 + 0.55 * u) + 0.08 * u * sin(u * 9.0 + co));
+    float ra = R * (0.11 + 0.66 * u * (0.45 + 0.55 * u) + 0.07 * u * sin(u * 9.0 + co));
     float yc = ym * (1.0 - u) * (1.0 - u) + R * 0.55 * sin(u * 5.2 + co) * u * (1.0 - u) * 2.2 * (q > 0.0 ? 1.0 : -1.0);
-    float u5 = u * u * u * u * u;
-    float pe = (1.40 * u + 6.0 * u5) * w / lo;
-    float dx = (x - w * (0.02 + 0.70 * u * u + 1.0 * u5 * u)) / sqrt(1.0 + pe * pe);
-    float pl = 1.0 / (1.0 - 0.80 * smoothstep(0.55, 1.0, u));
-    float bo = max(R * 0.55 - a, 0.0) + max(a - w * 1.16, 0.0);
+    float u2 = u * u;
+    float pe = (2.0 * u + 3.6 * u2 * u) * w / lo;
+    float dx = (x - w * (0.02 + 1.0 * u2 + 0.9 * u2 * u2)) / sqrt(1.0 + pe * pe);
+    float pl = 1.0 / (1.0 - 0.90 * smoothstep(0.50, 0.95, u));
+    float bo = max(R * 0.55 - a, 0.0) + max(a - w * 1.25, 0.0);
     float hy = (y - yc) * pl;
     float r = sqrt(dx * dx + hy * hy);
-    float di = r - ra * 1.75 + bo;
+    float di = max(abs(dx) - ra * 1.75, (abs(y - yc) - ra * 1.75 / pl) / min(1.0, vy + 0.30)) + bo;
     if (di > 0.0) {
-        return vec3(0.0, di, ra);
+        return vec4(0.0, di, ra, pl);
     }
     float X = dx / ra;
     float Y = hy / ra;
-    float s = a / R;
-    float tw = s * 0.85 + co;
+    float s = 0.55 + lo / R * 1.047 * log(2.6 / (2.6 - 1.6 * u)) + fl;
     float de = 0.0;
     for (int k = 0; k < 3; k++) {
-        float ph = tw * (1.0 + 0.22 * float(k)) + 2.0944 * float(k);
+        float ph = s * (0.8796 + 0.1885 * float(k)) + co + 2.0944 * float(k);
         float ex = X - 0.72 * cos(ph);
         float ey = Y - 0.72 * sin(ph);
         de += exp(-(ex * ex + ey * ey) * (8.0 + 3.0 * float(k)));
     }
-    de += 0.05 * exp(-r * r / (ra * ra) * 1.3);
+    de = mix(de + 0.05 * exp(-r * r / (ra * ra) * 1.3), 0.75 * exp(-r * r / (ra * ra) * 1.1), smoothstep(0.60, 0.98, u));
+    float fo = 1.0;
     if (fin > 0.5) {
         float n = textureLod(br, vec3(X * 0.16 + co, Y * 0.16, s * 0.07), 0.0).r + 0.7 * textureLod(br, vec3(X * 0.42, Y * 0.42 + co, s * 0.24), 0.0).r + 0.45 * textureLod(br, vec3(X * 1.1, Y * 1.1, s * 0.8), 0.0).r;
-        float g = textureLod(br, vec3(dx, y, a) / R * 2.7, 0.0).r * smoothstep(0.05, 0.015, px / R);
-        de = de * clamp(0.62 + 2.1 * n, 0.0, 2.4) + 2.2 * de * smoothstep(0.16, 0.34, g);
+        float g = textureLod(br, vec3(dx / R, y / R, s) * 2.7, 0.0).r * smoothstep(0.05, 0.015, px / R);
+        float na = smoothstep(0.92, 0.50, u);
+        de = de * clamp(0.62 + (0.6 + 1.5 * na) * n, 0.22 * (1.0 - na), 2.4) + 2.2 * de * na * smoothstep(0.16, 0.34, g);
+        fo = smoothstep(0.07 * w, -0.03 * w, a - w - vague_lune(q, q < 0.0 ? -x : x, w, A, 0.0).x);
     }
-    return vec3(de * smoothstep(R * 0.76, R * 1.0, sqrt(q * q + x * x + (y - ym) * (y - ym))) * smoothstep(w * 1.16, w * 1.0, a) * (1.0 - 0.45 * u) * (0.3 + 0.7 * pl), 0.0, ra);
+    return vec4(de * smoothstep(R * 0.76, R * 1.0, sqrt(q * q + x * x + (y - ym) * (y - ym))) * fo * smoothstep(1.75, 1.05, abs(X)) * smoothstep(1.75, 1.2, abs(Y)) * (1.0 - 0.40 * u) * (0.45 + 0.55 * pl), 0.0, ra, pl);
 }
 
 void main() {
@@ -8292,7 +8471,7 @@ void main() {
         float m = min((Hm + (tn < 0.0 ? abs(o.y) : 0.0)) / abs(dy) * hz, 1e7);
         bosses = abs(q) - m < wi * 5.4 && abs(q) + m > wi - sl.w * 1.05 && (abs(q) < m || (q > 0.0 ? -p.x : p.x) + m > 0.0) && abs(p.x) - m < wi * 260.0;
     }
-    bool pres = cm - bm * bm < wi * wi * 2.6;
+    bool pres = cm - bm * bm < wi * wi * 5.3;
     if (!bosses && !pres) {
         discard;
     }
@@ -8324,6 +8503,7 @@ void main() {
         float F0 = 0.0;
         float tp = -1.0;
         bool fini = t >= t1;
+        float jt = 0.6;
         for (int i = 0; i < 150; i++) {
             if (fini || tr < 0.03 || i >= np + 60) {
                 break;
@@ -8369,13 +8549,13 @@ void main() {
                         float gn = max(abs(dot(n, d)), 0.12);
                         float fq = max(fw * v3.z * 0.3, fw) / gn / wi;
                         float st = 0.75 * textureLod(br, vec3(r0 / wi * 0.62, 0.3, 0.7), 0.0).r * smoothstep(0.30, 0.10, fq) + 0.70 * textureLod(br, vec3(r0 / wi * 2.7, 0.6, 0.2), 0.0).r * smoothstep(0.08, 0.025, fq) + 0.55 * textureLod(br, vec3(r0 / wi * 11.0, 0.1, 0.5), 0.0).r * smoothstep(0.02, 0.006, fq) + 0.35 * textureLod(br, vec3(r0 / wi * 43.0, 0.4, 0.9), 0.0).r * smoothstep(0.005, 0.0015, fq) + 0.22 * textureLod(br, vec3(p3.x, p3.y, q3) / wi * 90.0, 0.0).r * smoothstep(0.002, 0.0005, fq);
-                        float op = clamp(te.a * an.z * va.y * mix(1.0, clamp(0.85 + 1.5 * st, 0.12, 1.9), smoothstep(0.05, 0.45, v3.y) * 0.85 + 0.08), 0.0, 1.0);
+                        float op = clamp(te.a * an.z * va.y * coule_bord(r0, p3.x, wi, H, flu, fw / gn, br) * mix(1.0, clamp(0.85 + 1.5 * st, 0.12, 1.9), smoothstep(0.05, 0.45, v3.y) * 0.85 + 0.08), 0.0, 1.0);
                         float al = (1.0 - exp(-op * m * mix(2.6, 1.7, smoothstep(0.05, 0.45, v3.y)) / max(gn, 0.10))) * mb;
                         float ob = 0.0;
                         float sy = l.y > 0.0 ? 1.0 : -1.0;
                         float lo = H * 1.6 / max(abs(l.y), 0.05);
-                        for (int j = 0; j < 9; j++) {
-                            float tl = lo * (float(j) + 0.7) * (float(j) + 0.7) / 81.0;
+                        for (int j = 0; j < 14; j++) {
+                            float tl = lo * (float(j) + jt) * (float(j) + jt) / 196.0;
                             vec3 p4 = p3 + l * tl;
                             float q4 = (2.0 * a0 * p4.z + p4.z * p4.z + p4.x * p4.x) / (length(vec2(a0 + p4.z, p4.x)) + a0);
                             float e4 = abs(q4) - wi - vague_lune(q4, p4.x, wi, sl.w, 0.0).x;
@@ -8386,10 +8566,7 @@ void main() {
                         float nl = dot(n, l);
                         float cl = max(abs(nl), 0.02);
                         float li = mix(anneau_lumiere(op, -cl, 1.0, ph), anneau_lumiere(op, cl, 1.0, ph), smoothstep(-0.10, 0.03, nl * (dot(n, d) < 0.0 ? 1.0 : -1.0)));
-                        for (int k = 0; k < 6; k++) {
-                            li *= 1.0 - 0.24 * bloc_part(k, op) * smoothstep(0.35, 0.8, ph);
-                        }
-                        li *= 0.90;
+                        li *= ombre_moyenne(op, ph);
                         vec3 pm = p3 - vec3(0.0, ym, 0.0);
                         float el = dot(pm, l);
                         float so = el < 0.0 ? smoothstep(Rl * 0.92, Rl * 1.05, length(pm - l * el)) : 1.0;
@@ -8415,45 +8592,48 @@ void main() {
             te0 = te1;
             te1 = t2;
         }
-        float Rs = wi * 1.6;
+        float Rs = wi * 2.3;
         float D3 = bm * bm - dot(om, om) + Rs * Rs;
         float t = max(max(te0, deb), -bm - sqrt(max(D3, 0.0)));
         te1 = min(min(te1, fin), -bm + sqrt(max(D3, 0.0)));
-        float h = hasard(d * 517.0).y;
+        float h = hasard(vec3(gl_FragCoord.xy, 3.0)).y;
         vec3 ct = vec3(0.0);
         float vt = 1.0;
-        for (int i = 0; i < 110; i++) {
-            if (t >= te1 || vt < 0.02 || i >= np + 20) {
+        vec4 c1 = texture(ta, vec2(((a0 + wi * 1.12) / R - an.x) / (an.y - an.x), 0.5));
+        vec4 c2 = texture(ta, vec2(((a0 - wi * 1.12) / R - an.x) / (an.y - an.x), 0.5));
+        float op1 = clamp(max(c1.a, c2.a) * an.z, 0.0, 1.0);
+        float lp = 0.88 * anneau_lumiere(op1, l.y, -dy, ph) * ombre_moyenne(op1, ph);
+        for (int i = 0; i < 150; i++) {
+            if (t >= te1 || vt < 0.02 || i >= np + 55) {
                 break;
             }
             vec3 p = o + d * t;
             float q = (2.0 * a0 * p.z + p.z * p.z + p.x * p.x) / (length(vec2(a0 + p.z, p.x)) + a0);
-            vec3 s = trainee(q, q > 0.0 ? -p.x : p.x, p.y, Rl, wi, ym, 1.0, px * t, br);
+            vec4 s = trainee(q, q > 0.0 ? p.x : -p.x, p.y, Rl, wi, sl.w, ym, flu, 1.0, px * t, abs(dy), br);
             if (s.y > 0.0) {
-                t += max(s.y * 0.62, max(s.z * 0.22, px * t)) * (i == 0 ? 0.75 + 0.5 * h : 1.0);
+                t += max(s.y * 0.75, max(s.z * 0.20 / max(1.0, s.w * abs(dy) * 1.6), px * t * 0.7)) * (i == 0 ? 0.5 + 0.5 * h : 1.0);
             } else {
-                float pas = max(s.z * 0.19, px * t * 0.9);
+                float pas = max(s.z * 0.19 / max(1.0, s.w * abs(dy) * 1.6), px * t * 0.7);
                 if (s.x > 0.03) {
                     float k = 1.0 - exp(-s.x * pas / s.z * 3.4);
                     float ob = 0.0;
                     for (int j = 0; j < 3; j++) {
                         vec3 p2 = p + l * s.z * (0.20 + 0.50 * float(j));
                         float q2 = (2.0 * a0 * p2.z + p2.z * p2.z + p2.x * p2.x) / (length(vec2(a0 + p2.z, p2.x)) + a0);
-                        ob += trainee(q2, q2 > 0.0 ? -p2.x : p2.x, p2.y, Rl, wi, ym, 0.0, px * t, br).x * 1.25;
+                        ob += trainee(q2, q2 > 0.0 ? p2.x : -p2.x, p2.y, Rl, wi, sl.w, ym, flu, 0.0, px * t, 1.0, br).x * 1.25;
                     }
                     vec3 pm = p - vec3(0.0, ym, 0.0);
                     float e = dot(pm, l);
                     float so = e < 0.0 ? smoothstep(Rl * 0.80, Rl * 1.02, length(pm - l * e)) : 1.0;
-                    ct += vt * k * (cs * 1.75 * ec * so * (0.05 + 1.10 * exp(-ob * 2.1)) + amb * 0.8) * (tn > 0.0 && t > tn ? 1.0 - couvre : 1.0);
+                    float u = smoothstep(0.45, 0.92, (abs(q) - Rl * 0.55) / (wi * 1.10 - Rl * 0.55));
+                    vec3 te = q > 0.0 ? c1.rgb : c2.rgb;
+                    ct += te * te * vt * k * (cs * 1.75 * so * mix(ec * (0.05 + 1.10 * exp(-ob * 2.1)), lp, u) + amb * 0.8) * (tn > 0.0 && t > tn ? 1.0 - couvre : 1.0);
                     vt *= 1.0 - k * (tn > 0.0 && t > tn ? 1.0 - couvre : 1.0);
                 }
                 t += pas;
             }
         }
-        vec4 c1 = texture(ta, vec2(((a0 + wi * 1.3) / R - an.x) / (an.y - an.x), 0.5));
-        vec4 c2 = texture(ta, vec2(((a0 - wi * 1.3) / R - an.x) / (an.y - an.x), 0.5));
-        vec3 cm2 = (c1.rgb + c2.rgb) * 0.5;
-        col += cm2 * cm2 * ct * tr;
+        col += ct * tr;
         tr *= vt;
     }
     vec3 P = vec3(0.0, 0.0, a0 / R);
@@ -13947,19 +14127,22 @@ const Rendu = (() => {
   /* lune : on les redessine par-dessus une lune qu'ils cachent en partie, sans changer ses contours */
   let lune0 = [0, 0, 0, 0]; const melA = () => { if (lune0[3]) gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
   function devantLune(s, o, c) { lune0 = [...c, 1]; anneaux(s, o, 0); anneaux(s, o, 1); lune0 = [0, 0, 0, 0]; }
-  function anneaux(s, o, cote) { if (sans[2]) return; const b = o.b; const u = prend('an'); filtre(u); f3(u.c, o.c); gl.uniformMatrix3fv(u.rep, false, Ciel.grilleAnneau([0, 0, 0], [b.rep[3], b.rep[4], b.rep[5]], b.phA).re); f4(u.an, [...b.an, 1]); f1(u.gaz, Ciel.natureA(b).sorte === 3 ? 1 : 0); f4(u.sil, b.silU || VIDE8); f4(u.lune, lune0); { const q = [0, 1].map(i => o.pl && o.pl[i]); f4(u.sih, [q[0] ? q[0].H / b.R : 0, q[1] ? q[1].H / b.R : 0, q[0] ? voileVu(q[0]) : 0, q[1] ? voileVu(q[1]) : 0]); } f4(u.lu, o.lu || VIDE16); f1(u.al, o.aL || 0); f1(u.amb, s.amb); f3(u.L, o.L); f3(u.cs, o.cs); f1(u.px, cam.px); lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); f1(u.cote, cote); const pr = coupe.has('blocs') ? null : presAnneau(o); f1(u.pres, pr ? b.R / LOINB : 0); gl.enable(gl.BLEND); melA(); gl.bindVertexArray(B.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 362); if (pr && cote) blocsAnneau(s, o, pr); if (o.pl && !lune0[3]) for (const x of o.pl) if (x.quand === cote) poussiereLune(s, x); }
+  function anneaux(s, o, cote) { if (sans[2]) return; const b = o.b; const u = prend('an'); filtre(u); f3(u.c, o.c); gl.uniformMatrix3fv(u.rep, false, Ciel.grilleAnneau([0, 0, 0], [b.rep[3], b.rep[4], b.rep[5]], b.phA).re); f4(u.an, [...b.an, 1]); f1(u.gaz, Ciel.natureA(b).sorte === 3 ? 1 : 0); f4(u.sil, b.silU || VIDE8); f4(u.lune, lune0); f1(u.flu, allureF(s)); { const q = [0, 1].map(i => o.pl && o.pl[i]); f4(u.sih, [q[0] ? q[0].H / b.R : 0, q[1] ? q[1].H / b.R : 0, q[0] ? voileVu(q[0]) : 0, q[1] ? voileVu(q[1]) : 0]); } f4(u.lu, o.lu || VIDE16); f1(u.al, o.aL || 0); f1(u.amb, s.amb); f3(u.L, o.L); f3(u.cs, o.cs); f1(u.px, cam.px); lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); f1(u.cote, cote); const pr = coupe.has('blocs') ? null : presAnneau(o); f1(u.pres, pr ? b.R / LOINB : 0); gl.enable(gl.BLEND); melA(); gl.bindVertexArray(B.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 362); if (pr && cote) blocsAnneau(s, o, pr); if (o.pl && !lune0[3]) for (const x of o.pl) if (x.quand === cote) poussiereLune(s, x); }
   /* La poussière qu'une lune arrache aux anneaux. x : ce que app.js en a calculé (kilomètres, repère de la lune) */
+  /* Le flux de poussière glisse doucement, d'un rayon de lune en seize secondes, comme en accéléré : en vrai, la traversée dure des heures. Il fait une boucle parfaite tous les 100 rayons */
+  const allureF = s => (s.tm * .06) % 100;
   /* De loin, l'onde ne se voit plus : la nappe plate suffit */
   const voileVu = x => sans[2] || coupe.has('poussiereL') ? 0 : Math.min(1, Math.max(0, (x.H * 2.5 / (Math.hypot(...x.c) * cam.px) - .7) / 1.2));
   function poussiereLune(s, x, part = 0) {
     if (sans[2] || coupe.has('poussiereL')) return; const D = Math.hypot(...x.c), fo = voileVu(x), Rc = x.w * 260; if (!(fo > 0) || hors(x.c.map(q => q / Rc), 1)) return;  const u = prend('plu'), b = x.p, q = s.niv ?? 2; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    f3(u.c, x.c.map(q => q / Rc)); f1(u.Rq, 1); f1(u.plein, D < Rc * 1.35 ? 1 : 0); gl.uniformMatrix3fv(u.m, false, x.m); f3(u.o, x.o); f3(u.l, x.l); f3(u.cs, x.cs); f4(u.an, [...b.an, 1]); f1(u.R, b.R); f4(u.sl, [x.a, x.w, x.R, x.A]); f1(u.part, part); f1(u.H, x.H); f1(u.ym, x.ym); f1(u.px, cam.px); f1(u.amb, s.amb); f1(u.fo, fo); i1(u.np, [40, 56, 72, 90][q] || 72); lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); quad();
+    f3(u.c, x.c.map(q => q / Rc)); f1(u.Rq, 1); f1(u.plein, D < Rc * 1.35 ? 1 : 0); gl.uniformMatrix3fv(u.m, false, x.m); f3(u.o, x.o); f3(u.l, x.l); f3(u.cs, x.cs); f4(u.an, [...b.an, 1]); f1(u.R, b.R); f4(u.sl, [x.a, x.w, x.R, x.A]); f1(u.part, part); f1(u.H, x.H); f1(u.ym, x.ym); f1(u.flu, allureF(s)); f1(u.px, cam.px); f1(u.amb, s.amb); f1(u.fo, fo); i1(u.np, [40, 56, 72, 90][q] || 72); lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); quad();
   }
   // Tout près des anneaux, la nappe devient des milliers de blocs. LOINB : jusqu'où ils prennent le relais (km)
   const VIDE8 = new Float32Array(8), VIDE16 = new Float32Array(16), LOINB = 2200, presAnneau = o => { const b = o.b, N = [b.rep[3], b.rep[4], b.rep[5]], P = o.c.map(x => -x * b.R), h = P[0] * N[0] + P[1] * N[1] + P[2] * N[2]; if (Math.abs(h) > 600) return null; const r = Math.sqrt(Math.max(0, P[0] ** 2 + P[1] ** 2 + P[2] ** 2 - h * h)) / b.R, m = LOINB / b.R; return r < b.an[0] - m || r > b.an[1] + m ? null : { P, N }; };
-  function blocsAnneau(s, o, { P, N }) {
-    const b = o.b, G = Ciel.grilleAnneau(P, N, b.phA), u = prend('blo'), q = s.niv ?? 2; f3(u.c, o.c); f1(u.Rq, 1); f1(u.plein, 1); f3(u.L, o.L); f3(u.cs, o.cs); gl.uniformMatrix3fv(u.re, false, G.re); f4(u.an, [...b.an, 1]); f1(u.R, b.R); f1(u.ht, G.ht); f4(u.g, G.g); f1(u.px, cam.px); f1(u.pres, b.R / LOINB); f1(u.tm, s.tm % 4096); f1(u.amb, s.amb); { const n = Ciel.natureA(b); f3(u.nat, [n.glace / 100, n.metal / 100, n.sorte === 3 ? 1 : 0]); f4(u.sil, b.silU || VIDE8); f4(u.lune, lune0); { const q = [0, 1].map(i => o.pl && o.pl[i]); f4(u.sih, [q[0] ? q[0].H / b.R : 0, q[1] ? q[1].H / b.R : 0, q[0] ? voileVu(q[0]) : 0, q[1] ? voileVu(q[1]) : 0]); } f4(u.lu, o.lu || VIDE16); f1(u.al, o.aL || 0); } const bl = Math.min(q, LEGER.blo > 1 ? 3 : 0); i1(u.nk, [4, 5, 6, 6][bl]); i1(u.np, [11, 14, 19, 28][bl]);
-    lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); quad();
+  /* x : une lune prise dans les anneaux ; on dessine alors les blocs de la partie qu'elle soulève */
+  function blocsAnneau(s, o, { P, N }, x) {
+    const b = o.b, G = Ciel.grilleAnneau(P, N, b.phA), u = prend('blo'), q = s.niv ?? 2; f3(u.c, o.c); f1(u.Rq, 1); f1(u.plein, 1); f3(u.L, o.L); f3(u.cs, o.cs); gl.uniformMatrix3fv(u.re, false, G.re); f4(u.an, [...b.an, 1]); f1(u.R, b.R); f1(u.ht, G.ht); f4(u.g, G.g); f1(u.px, cam.px); f1(u.pres, b.R / LOINB); f1(u.tm, s.tm % 4096); f1(u.amb, s.amb); { const n = Ciel.natureA(b); f3(u.nat, [n.glace / 100, n.metal / 100, n.sorte === 3 ? 1 : 0]); f4(u.sil, b.silU || VIDE8); f4(u.lune, lune0); f1(u.flu, allureF(s)); { const q = [0, 1].map(i => o.pl && o.pl[i]); f4(u.sih, [q[0] ? q[0].H / b.R : 0, q[1] ? q[1].H / b.R : 0, q[0] ? voileVu(q[0]) : 0, q[1] ? voileVu(q[1]) : 0]); } f4(u.lu, o.lu || VIDE16); f1(u.al, o.aL || 0); } const bl = Math.min(q, LEGER.blo > 1 ? 3 : 0); i1(u.nk, [4, 5, 6, 6][bl]); i1(u.np, [11, 14, 19, 28][bl]);
+    lie(0, anneauTex(b)); lie(3, T.br, gl.TEXTURE_3D); i1(u.ta, 0); i1(u.br, 3); if (x) { gl.uniformMatrix3fv(u.vm, false, x.m); f4(u.vo, [...x.o, 1]); f4(u.vl, [x.a, x.w, x.H, x.A]); } else f4(u.vo, [0, 0, 0, 0]); quad();
   }
   /* Les loupes : la planète en bien plus fin, là où l'on regarde */
   function prendsLoupes(u, lo, k0) {
@@ -13994,7 +14177,7 @@ const Rendu = (() => {
   }
   function vent(u, b) { const q = b.vn; if (u.rn) gl.uniformMatrix3fv(u.rn, false, axesVent(b)); if (u.dj) { f4(u.dj, q ? q.dj : [0, 0, 1, 0]); if (q && q.dj[3]) gl.uniform4fv(u.jet, q.tab); } }
   function monde(s, o) {
-    if (o.b.forme) { if (o.pl) poussiereLune(s, o.pl, 1); roche(s, o); if (o.pl) poussiereLune(s, o.pl, 2); return; }
+    if (o.b.forme) { if (o.pl) { poussiereLune(s, o.pl, 1); const p = !sans[2] && !coupe.has('blocs') && voileVu(o.pl) > .5 && presAnneau(o.pl.oA); if (p) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); blocsAnneau(s, o.pl.oA, p, o.pl); } } roche(s, o); if (o.pl) poussiereLune(s, o.pl, 2); return; }
     if (o.sol) return planeteProche(s, o);
     if (o.b.an && !o.nus) anneaux(s, o, 0);
     const b = o.b, A = air(b), Ha = A.Hn * 9, D = Math.hypot(...o.c), Rq = 1 + Math.max(Ha, .004) + cam.px * D * 1.5, u = prend('pla'); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -14976,7 +15159,7 @@ const Video = (() => {
       const lueurV = S.vide && b.type < 8 && b.Teq && C.lueurJeune(b.T, b.Teq); /* sans étoile : la lueur de la Voie lactée, ou celle de sa propre chaleur */ const k = S.vide ? reel ? lueurV ? plaf(2e-4 * E) : .06 * ciel : lueurV ? .09 : .13 : reel ? Math.min(plaf((S.k >= 3 ? .05 / (ds / UA) ** 2 : fl) * E), borneL) : /* un petit disque sur fond noir ne doit pas briller comme une étoile */ clamp(fl ** .09, .62, 1.22), q = o.r * 2, N = finesse(b, q, b.i === ref); o.t = q > 5 || trip && trip.cor === b ? Textures.pour(b, N, tm) : null; const terre = b.i === ref ? auSol(b, o, V0, dt) : null, vues = b.i === ref && o.t && q > 640 && !trip && niveauQ() >= 2 && !b.forme ? regards(b) : null, lou = souffle(b, dt, vues) || vues ? Textures.loupes(b, vues, +ui.hd === 2 && !window.__leger ? 4096 : niveauQ() === 3 ? 2048 : 1024, dt, tm, all.vite) : null; if (cadre && lou) for (const L of lou) if (L) L.a = 1; /* pas de fondu sur une photo */ let bv = b, liv = li, dc = [1, 1, 1]; if (dv) { bv = Object.create(b); bv.rep = new Float32Array([0, 3, 6].flatMap(j => tourneM(o.M, [b.rep[j], b.rep[j + 1], b.rep[j + 2]]))); liv = tourneM(o.M, li); dc = C.decale(S.T > 0 ? S.T : 6000, o.D).c; ecl.forEach((e, j) => { ecl[j] = Object.assign([...tourneM(o.M, e), e[3]], { k: e.k, t: e.t }); }); } let aur = ui.aur && !vueA && o.r / R.dpr > 60 ? C.aurore(b, S) : null; if (aur) { aur = { ...aur, f: aur.f * lisse((o.r / R.dpr - 60) / 70), axes: C.axesAurore(aur, bv.rep) }; const a = aur; a.tab = k => C.rideaux(a, liv, b.i * 7 + 3, tm, k); } const cl = voisins(o, w, S.k >= 3 ? .05 / (ds / UA) ** 2 : fl); if (dv && cl) { cl.d = tourneM(o.M, cl.d); cl.l = tourneM(o.M, cl.l); } dessin.push({ aur, pan: b.type === 5 && !b.forme && o.r / R.dpr > 40 && !vueA ? Sol.panaches(b) : null, cl, lou, sol: terre, d: o.d, b: bv, c: mul(o.c, 1 / b.R), L: liv, cs: (S.k >= 3 ? [.5, .42, .36].map(x => reel ? x * k : x) : sys.cs.map(x => x * k)).map((x, j) => Math.min(3000, x * dc[j])), aL: S.R / ds, t: o.t, ecl, lu: b.an && b.rep && ui.ann && !dv ? ombresA(b, mul(o.c, 1 / b.R), liv) : null }); }
     /* La gravité des lunes prises dans les anneaux : la poussière qu'elles leur arrachent. quand : 0 derrière la planète, 1 devant, 2 juste après la lune elle-même */
     if (ui.ann && !dv) for (const o of dessin.slice()) if (o.b.sil && o.b.rep && !o.b.et && C.natureA(o.b).sorte !== 3) { const b = o.b, N = [b.rep[3], b.rep[4], b.rep[5]]; o.pl = b.sil.slice(0, 2).map(q => { const m = sys.B[q.i], v = [m.x - b.x, m.y - b.y, m.z - b.z], y = dot(v, N), h = sub(v, mul(N, y)), a = len(h), U = mul(h, 1 / a), T = mul(croix(U, N), q.s), c = add(mul(o.c, b.R), h), g = dessin.find(k => k.b.i === m.i), loin = len(c) > o.d, dans = w => [dot(w, T), dot(w, N), dot(w, U)];
-      const x = { p: b, c, m: [...T, ...N, ...U], o: dans(mul(c, -1)), l: dans(o.L), cs: o.cs, a, w: q.w * b.R, R: m.R, A: q.A * b.R, H: /* selon sa gravité : la distance où elle l'emporte sur celle de la planète. Près de 4 km pour Daphnis, comme l'a mesuré Cassini */ clamp(m.m > 0 && b.m > 0 ? 1 * a * Math.cbrt(m.m / (3 * b.m)) : m.R, .3, 14), ym: y, quand: g && !loin ? 2 : loin ? 0 : 1 }; if (x.quand === 2) g.pl = x; return x; }); }
+      const x = { oA: o, p: b, c, m: [...T, ...N, ...U], o: dans(mul(c, -1)), l: dans(o.L), cs: o.cs, a, w: q.w * b.R, R: m.R, A: q.A * b.R, H: /* selon sa gravité : la distance où elle l'emporte sur celle de la planète. Près de 4 km pour Daphnis, comme l'a mesuré Cassini */ clamp(m.m > 0 && b.m > 0 ? 1 * a * Math.cbrt(m.m / (3 * b.m)) : m.R, .3, 14), ym: y, quand: g && !loin ? 2 : loin ? 0 : 1 }; if (x.quand === 2) g.pl = x; return x; }); }
     /* Une petite lune plus proche que sa planète : ses anneaux peuvent passer devant */
     if (ui.ann && !dv) for (const o of dessin) if (o.b.forme && o.b.par >= 0) { const q = sys.B[o.b.par], g = q.an && q.rep && dessin.find(k => k.b.i === q.i); if (g && o.d < g.d) { o.anx = g; o.anD = mul([o.b.x - q.x, o.b.y - q.y, o.b.z - q.z], 1 / q.R); } }
     // Les étoiles en orbite autour d'un trou noir : un disque de près, un point brillant de loin
@@ -15173,7 +15356,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '10.5 du 31 décembre 2026';
+  const VERSION = '10.6 du 31 décembre 2026';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
