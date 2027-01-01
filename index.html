@@ -11266,6 +11266,7 @@ uniform sampler2D n0;
 uniform sampler2D n1;
 uniform samplerCube tn;
 uniform float hau;
+uniform int npa;
 
 float hauteur(float q, float ht, float u, float h0, float h1) {
     float k = ht * (2.0 + ht) + u * (u - 2.0 * q);
@@ -11297,7 +11298,7 @@ float sous_rampe(float v, float a, float b) {
     return (b - a) * t * t * t * (1.0 - 0.5 * t) + max(v - b, 0.0);
 }
 
-vec4 nuages_bas(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, sampler3D br, mat3 N0, mat3 N1, sampler2D n0, sampler2D n1) {
+vec4 nuages_bas(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, sampler3D br, mat3 N0, mat3 N1, sampler2D n0, sampler2D n1, int N) {
     float q = dot(c, d);
     float h0 = hc * 0.30;
     float h1 = hc * 1.30;
@@ -11337,12 +11338,11 @@ vec4 nuages_bas(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, 
     float ph = 0.75 * (1.0 - 0.36) / pow(1.36 - 1.2 * mu, 1.5) + 0.25 * (1.0 - 0.09) / pow(1.09 + 0.6 * mu, 1.5);
     float ap = a;
     float va = clamp(hauteur(q, ht, a, h0, h1), 0.0, 1.0);
-    int N = 12;
     float K = 11000.0;
     float flanc = smoothstep(0.30, 0.08, abs(q / (1.0 + ht)));
     for (int i = 0; i < N; i++) {
         float x = float(i + 1) / float(N);
-        float e = min(a + mix(lon * mix(x, x * x, 0.8), 0.000195 * exp(float(i) * 0.4946), dedans), b);
+        float e = min(a + mix(lon * mix(x, x * x, 0.8), 0.000195 * exp(float(i) * 5.9352 / float(N)), dedans), b);
         float ds = e - ap;
         if (ds <= 0.0) {
             break;
@@ -11437,7 +11437,7 @@ float paquets(vec3 Q, float v, float m, float fin, sampler3D br) {
     return clamp((n - t + 0.04) * 3.4, 0.0, 1.0);
 }
 
-vec4 nuages_hauts(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, samplerCube tn, sampler3D br) {
+vec4 nuages_hauts(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, samplerCube tn, sampler3D br, int N) {
     float q = dot(c, d);
     float h0 = hc * 1.25;
     float h1 = hc * 2.55;
@@ -11479,9 +11479,10 @@ vec4 nuages_hauts(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin
     float ap = a;
     float m = 0.0;
     float um = -1.0;
-    for (int i = 0; i < 15; i++) {
-        float x = float(i + 1) / 15.0;
-        float e = min(a + mix(b - a, 0.050 * x, dedans) * (dedans < 0.5 ? mix(x, x * x, 0.35) : 1.0), b);
+    float kp = log(1.0 + (b - a) / 0.0004);
+    for (int i = 0; i < N; i++) {
+        float x = float(i + 1) / float(N);
+        float e = min(a + (b - a) * mix(mix(x, x * x, 0.35), (exp(kp * x) - 1.0) / (exp(kp) - 1.0), dedans), b);
         float ds = e - ap;
         if (ds <= 0.0) {
             break;
@@ -11522,12 +11523,12 @@ void main() {
     vec3 d = normalize(w);
     vec4 S = textureLod(sol, gl_FragCoord.xy * pas, 0.0);
     float fin = S.a > 0.0 ? S.a / R : 1e9;
-    vec4 A = nuages_bas(d, c, L, rn, hc, ht, fin, br, N0, N1, n0, n1);
+    vec4 A = nuages_bas(d, c, L, rn, hc, ht, fin, br, N0, N1, n0, n1, npa);
     if (hau <= 0.0) {
         couleur = A;
         return;
     }
-    vec4 B = nuages_hauts(d, c, L, rn, hc, ht, fin, tn, br) * hau;
+    vec4 B = nuages_hauts(d, c, L, rn, hc, ht, fin, tn, br, npa + npa / 4) * hau;
     if (A.z > 0.01) {
         vec3 P = d * (A.w / A.z) - c;
         vec3 n = normalize(P);
@@ -11555,6 +11556,156 @@ void main() {
         o.w = o.z * mix(G.w / G.z, F.w / F.z, smoothstep(0.0, 0.16, F.z));
     }
     couleur = o;
+}
+`,
+  ombre_nuages: `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+precision highp sampler2D;
+precision highp samplerCube;
+
+out vec4 couleur;
+in vec3 w;
+uniform vec3 c;
+uniform vec3 L;
+uniform mat3 rn;
+uniform float hc;
+uniform float aL;
+uniform sampler3D br;
+uniform sampler2D sol;
+uniform vec2 pas;
+uniform float R;
+uniform mat3 N0;
+uniform mat3 N1;
+uniform sampler2D n0;
+uniform sampler2D n1;
+uniform samplerCube tn;
+uniform float hau;
+
+float portee(float r, float l, float h) {
+    return sqrt(max(r * r * l * l + (1.0 + h) * (1.0 + h) - r * r, 0.0)) - r * l;
+}
+
+vec4 lit_nuages(vec3 p, float v, float gr, mat3 N0, mat3 N1, sampler2D n0, sampler2D n1) {
+    vec3 a = p * N0;
+    vec2 to = vec2(sin(v * 3.6 + p.x * 900.0), cos(v * 4.4 + p.y * 900.0)) * 0.00009;
+    vec2 u = a.xy / a.z + to / 0.0055;
+    float k = smoothstep(1.0, 0.75, max(abs(u.x), abs(u.y)));
+    vec4 r = vec4(0.0);
+    if (k > 0.0) {
+        r = textureLod(n0, u * 0.5 + 0.5, clamp(log2(gr / 0.0000107), 0.0, 5.0)) * k;
+    }
+    if (k < 1.0) {
+        vec3 b = p * N1;
+        r += textureLod(n1, (b.xy / b.z + to / 0.075) * 0.5 + 0.5, clamp(log2(gr / 0.000146), 0.0, 5.0)) * (1.0 - k);
+    }
+    return r;
+}
+
+vec4 lit_bruit(vec3 p, sampler3D br) {
+    return textureLod(br, p, 0.0);
+}
+
+float paquets_ici(vec3 Q, samplerCube tn, sampler3D br) {
+    float g = lit_bruit(Q * 6.1 + 0.41, br).x * 1.1 + lit_bruit(Q * 29.0 + 0.17, br).x * 0.65;
+    return smoothstep(-0.10, 0.34, g + (textureLod(tn, Q, 5.0).r - 0.38) * 0.55);
+}
+
+float paquets(vec3 Q, float v, float m, float fin, sampler3D br) {
+    float mi = clamp(0.30 + 0.75 * lit_bruit(Q * 19.0 + 0.77, br).x, 0.10, 0.64);
+    float h = (v - mi) / (v > mi ? 0.36 : 0.10);
+    float t = h * h * 0.50 + (1.0 - m) * 0.62;
+    if (t > 0.62) {
+        return 0.0;
+    }
+    vec4 S = lit_bruit(Q * 103.0 + 0.29, br);
+    float n = S.x * 0.95;
+    if (fin > 0.0 && n - t > -0.34) {
+        vec3 P = vec3(dot(Q, vec3(0.36, 0.48, -0.80)), dot(Q, vec3(-0.80, 0.60, 0.0)), dot(Q, vec3(0.48, 0.64, 0.60)));
+        vec4 B = lit_bruit(P * 370.0 + 0.53 + S.yzw * 0.020, br);
+        n += (1.15 * abs(B.x) - 0.22) * 0.62;
+        n += (1.15 * abs(lit_bruit(P * 1250.0 + 0.11 + B.yzw * 0.030, br).x) - 0.22) * 0.34 * fin;
+    }
+    return clamp((n - t + 0.04) * 3.4, 0.0, 1.0);
+}
+
+void main() {
+    vec3 d = normalize(w);
+    vec4 S = textureLod(sol, gl_FragCoord.xy * pas, 0.0);
+    if (S.a <= 0.0) {
+        couleur = vec4(1.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    vec3 P = d * (S.a / R) - c;
+    float r = length(P);
+    float l = dot(P, L) / r;
+    if (l < -0.03) {
+        couleur = vec4(1.0, S.a, 0.0, 1.0);
+        return;
+    }
+    ivec2 g3 = ivec2(gl_FragCoord.xy) % 3;
+    float j = (float((g3.x * 4 + g3.y * 3) % 9) + 0.5) / 9.0;
+    float h0 = hc * 0.30;
+    float h1 = hc * 1.30;
+    float to = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float v = (float(i) + j) * 0.25;
+        float h = mix(h0, h1, v);
+        if (r - 1.0 < h) {
+            float t = portee(r, l, h);
+            vec3 p = P + L * t;
+            vec4 G = lit_nuages(p, v, max(t * aL * 1.4, S.a / R * 0.0015), N0, N1, n0, n1);
+            float cc = G.r * 1.6;
+            cc += (G.g * 2.2 - 1.6) * 0.42 * smoothstep(0.10, 0.70, v) * smoothstep(0.0, 0.3, cc);
+            float ha = clamp(0.30 + 0.62 * cc, 0.18, 0.98);
+            float de = clamp(cc * smoothstep(0.0, 0.07, v) * (1.0 - smoothstep(ha * 0.45, ha, v)) * 2.2, 0.0, 1.0);
+            float x = de * (h1 - h0) * 0.25 / max(dot(normalize(p), L), 0.05) * 6500.0;
+            float lo = smoothstep(0.050, 0.070, length(p + c));
+            if (lo > 0.0) {
+                x = mix(x, smoothstep(0.25, 0.9, textureLod(tn, normalize(p) * rn, 0.0).r) * 0.8, lo);
+            }
+            to += x;
+        }
+    }
+    if (hau > 0.0) {
+        for (int i = 0; i < 2; i++) {
+            float v = 0.18 + (float(i) + j) * 0.24;
+            float h = hc * (1.25 + 1.30 * v);
+            if (r - 1.0 < h) {
+                vec3 Q = (P + L * portee(r, l, h)) * rn;
+                float m = paquets_ici(Q, tn, br);
+                if (m > 0.0) {
+                    to += paquets(Q, v, m, 0.0, br) * 1.1 * hau;
+                }
+            }
+        }
+    }
+    couleur = vec4(exp(0.0 - to), S.a, 0.0, 1.0);
+}
+`,
+  ombre_nuages_lisse: `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+out vec4 couleur;
+in vec2 q;
+uniform sampler2D om;
+
+void main() {
+    ivec2 g = ivec2(gl_FragCoord.xy);
+    ivec2 n = textureSize(om, 0) - ivec2(1);
+    float z = texelFetch(om, g, 0).y;
+    float s = 0.0;
+    float p = 0.0;
+    for (int i = 0; i < 9; i++) {
+        vec2 v = texelFetch(om, clamp(g + ivec2(i % 3, i / 3) - ivec2(1), ivec2(0), n), 0).xy;
+        float k = 1.0 / (1.0 + 30.0 * abs(v.y - z) / max(min(v.y, z), 0.01));
+        s += v.x * k;
+        p += k;
+    }
+    couleur = vec4(s / p, z, 0.0, 1.0);
 }
 `,
   brume_pose: `#version 300 es
@@ -12077,6 +12228,22 @@ uniform vec2 hd;
 uniform sampler2D ms;
 uniform sampler2D ai;
 uniform sampler2D an2;
+uniform sampler2D on;
+uniform float ono;
+
+vec3 lumiere_table(sampler2D tlum, float X, float h, float mu) {
+    float u = mu + sqrt(h * (2.0 * X + h)) / (X + h);
+    vec2 p = vec2(0.5 + 0.5 * u / (abs(u) + 1.2 * inversesqrt(X)), min(h / (h + 2.5) * 1.2083333, 1.0));
+    vec3 g = textureLod(tlum, (p * vec2(255.0, 63.0) + 0.5) / vec2(256.0, 64.0), 0.0).rgb;
+    g *= g;
+    return g * g;
+}
+
+vec3 ciel_au_sol(float l) {
+    float x = sqrt(clamp((l + 0.3) / 1.3, 0.0, 1.0)) * 15.0;
+    int i = min(int(x), 14);
+    return exp(mix(vo[i], vo[i + 1], x - float(i)));
+}
 
 vec4 brume_lue(sampler2D bu, sampler2D sol, float Sa) {
     vec2 ps = 1.0 / vec2(textureSize(bu, 0));
@@ -12241,20 +12408,6 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     return s;
 }
 
-vec3 lumiere_table(sampler2D tlum, float X, float h, float mu) {
-    float u = mu + sqrt(h * (2.0 * X + h)) / (X + h);
-    vec2 p = vec2(0.5 + 0.5 * u / (abs(u) + 1.2 * inversesqrt(X)), min(h / (h + 2.5) * 1.2083333, 1.0));
-    vec3 g = textureLod(tlum, (p * vec2(255.0, 63.0) + 0.5) / vec2(256.0, 64.0), 0.0).rgb;
-    g *= g;
-    return g * g;
-}
-
-vec3 ciel_au_sol(float l) {
-    float x = sqrt(clamp((l + 0.3) / 1.3, 0.0, 1.0)) * 15.0;
-    int i = min(int(x), 14);
-    return exp(mix(vo[i], vo[i + 1], x - float(i)));
-}
-
 vec3 clair_lune(vec3 N, vec3 ici, vec3 lueur) {
     float k = max(length(ici), 1.0);
     return lueur * 5.2 / 3.14159265 * max(dot(N, ici) / k + k - 1.0, 0.0) / k;
@@ -12390,6 +12543,21 @@ void main() {
         return;
     }
     vec3 col = S.rgb;
+    if (ono > 0.0 && a > 0.0) {
+        float sh = (1.0 - textureLod(on, gl_FragCoord.xy / vec2(textureSize(sol, 0)), 0.0).x) * ono;
+        if (sh > 0.004) {
+            float l0 = dot(normalize(d * (S.a / R) - c), L);
+            vec3 su = lumiere_table(tlum, 1.0 / max(Hn, 1e-5), 0.0, max(l0, -0.12)) * (1.6552 * max(l0, 0.0));
+            vec3 ci = ciel_au_sol(l0);
+            vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+            float y = max(dot(col, Y), 1e-9);
+            float e = max(y - 1.8 * dot((su + ci) * cs, Y), 0.0) / y;
+            sh *= smoothstep(-0.02, 0.05, l0);
+            float gris = smoothstep(0.40, 0.85, textureLod(tn, normalize(d * (S.a / R) - c) * rn, 5.0).r) * sh;
+            vec3 reste = mix(ci, ci * 0.35 + vec3(dot(ci, Y)) * 0.25 + su * 0.26, gris);
+            col *= mix(vec3(1.0), reste / (su + ci + 1e-6), sh) * (1.0 - e) + e * (1.0 - sh);
+        }
+    }
     vec4 Bu = vec4(0.0);
     if (bru > 0.0) {
         Bu = brume_lue(bu, sol, S.a);
@@ -14547,7 +14715,7 @@ const Rendu = (() => {
     Textures.init(gl, hdr, B.q); Roches.init(gl); return true;
   }
   /* Les programmes se préparent un par un pendant le chargement */
-  const PIEA = ['p', 'n', 'i0', 'i1', 'i2'], PROGS = [['gal', G.plein_ecran, G.galaxie], ['cube', textures_glsl.carre, G.galaxie_cube], ['ciel', G.plein_ecran, G.fond_du_ciel], ['et', G.etoile_point, G.etoile, ['p', 'L', 'c', 'vi', 'vv']], ['li', G.ligne_point, G.ligne, ['p', 'c']], ['sol', G.boule, G.soleil], ['gea', G.boule, G.etoile_vraie], ['halo', G.halo_place, G.halo], ['ecl', G.halo_place, G.eclat], ['dec', G.plein_ecran, G.etoile_decouverte], ['obj', G.objectif_place, G.objectif], ['ref', G.objectif_place, G.reflet], ['pga', G.plein_ecran, G.pose_gaz], ['flu', G.boule, G.flux_vampire], ['jet', G.boule, G.jet_loin], ['pla', G.boule, G.planete], ['an', G.anneau_place, G.anneau], ['blo', G.boule, G.blocs], ['plu', G.boule, G.poussiere_lune], ['gr', G.sol_sommet, G.sol_couleur, ['p', 'dm', 'n', 'np', 'alt', 'h0', 'h1', 'pay']], ['go', G.sol_lumiere, G.sol_profond, ['p', 'dm', 'n', 'np', 'alt', 'h0', 'h1']], ['pi', G.pierre_sommet, G.pierre_couleur, PIEA], ['pl', G.pierre_lumiere, G.sol_profond, PIEA], ['pp', G.boule, G.planete_proche], ['nv', G.boule, G.nuages_volume], ['nc', G.plein_ecran, G.nuages_forme], ['bv', G.plein_ecran, G.brume_vitesse], ['bc', G.plein_ecran, G.brume_coule], ['bd', G.plein_ecran, G.brume_vue], ['bj', G.plein_ecran, G.brume_jour], ['bu', G.boule, G.brume_volume], ['bp', G.plein_ecran, G.brume_pose], ['lp', G.plein_ecran, G.lumiere_prepare], ['am', G.plein_ecran, G.air_ombre_carte], ['ao', G.boule, G.air_ombre], ['al', G.plein_ecran, G.air_ombre_lisse], ['ap', G.boule, G.air_petit], ['no', G.plein_ecran, G.nuages_lumiere], ['tn', G.boule, G.trou_noir], ['pu', G.pulsar_place, G.pulsar], ['b1', G.plein_ecran, G.lueur_reduit], ['b2', G.plein_ecran, G.lueur_etale], ['fin', G.plein_ecran, G.developpe], ['lis', G.plein_ecran, G.lisse_bords], ['dof', G.plein_ecran, G.profondeur], ['mes', G.plein_ecran, G.mesure], ['neb', G.boule, G.nebuleuse], ['coe', G.boule, G.coeur_galaxie], ['cpe', G.boule, G.coeur_peint], ['coq', G.boule, G.coquille_geante], ['pho', G.boule, G.photo], ['cop', G.plein_ecran, G.recopie], ['ro', G.roche_sommet, G.roche, ['p', 'n']], ['rn', G.roche_ombre, G.roche_noire, ['p']], ['pag', G.boule, G.panache_gaz], ['pac', G.boule, G.panache_cendres], ['aur', G.boule, G.aurore], ['apo', G.plein_ecran, G.aurore_pose], ['com', G.comete_place, G.comete, ['p', 'o', 'd']], ['cpo', G.plein_ecran, G.comete_pose], ['met', G.plein_ecran, G.meteo]];
+  const PIEA = ['p', 'n', 'i0', 'i1', 'i2'], PROGS = [['gal', G.plein_ecran, G.galaxie], ['cube', textures_glsl.carre, G.galaxie_cube], ['ciel', G.plein_ecran, G.fond_du_ciel], ['et', G.etoile_point, G.etoile, ['p', 'L', 'c', 'vi', 'vv']], ['li', G.ligne_point, G.ligne, ['p', 'c']], ['sol', G.boule, G.soleil], ['gea', G.boule, G.etoile_vraie], ['halo', G.halo_place, G.halo], ['ecl', G.halo_place, G.eclat], ['dec', G.plein_ecran, G.etoile_decouverte], ['obj', G.objectif_place, G.objectif], ['ref', G.objectif_place, G.reflet], ['pga', G.plein_ecran, G.pose_gaz], ['flu', G.boule, G.flux_vampire], ['jet', G.boule, G.jet_loin], ['pla', G.boule, G.planete], ['an', G.anneau_place, G.anneau], ['blo', G.boule, G.blocs], ['plu', G.boule, G.poussiere_lune], ['gr', G.sol_sommet, G.sol_couleur, ['p', 'dm', 'n', 'np', 'alt', 'h0', 'h1', 'pay']], ['go', G.sol_lumiere, G.sol_profond, ['p', 'dm', 'n', 'np', 'alt', 'h0', 'h1']], ['pi', G.pierre_sommet, G.pierre_couleur, PIEA], ['pl', G.pierre_lumiere, G.sol_profond, PIEA], ['pp', G.boule, G.planete_proche], ['nv', G.boule, G.nuages_volume], ['on', G.boule, G.ombre_nuages], ['ol', G.plein_ecran, G.ombre_nuages_lisse], ['nc', G.plein_ecran, G.nuages_forme], ['bv', G.plein_ecran, G.brume_vitesse], ['bc', G.plein_ecran, G.brume_coule], ['bd', G.plein_ecran, G.brume_vue], ['bj', G.plein_ecran, G.brume_jour], ['bu', G.boule, G.brume_volume], ['bp', G.plein_ecran, G.brume_pose], ['lp', G.plein_ecran, G.lumiere_prepare], ['am', G.plein_ecran, G.air_ombre_carte], ['ao', G.boule, G.air_ombre], ['al', G.plein_ecran, G.air_ombre_lisse], ['ap', G.boule, G.air_petit], ['no', G.plein_ecran, G.nuages_lumiere], ['tn', G.boule, G.trou_noir], ['pu', G.pulsar_place, G.pulsar], ['b1', G.plein_ecran, G.lueur_reduit], ['b2', G.plein_ecran, G.lueur_etale], ['fin', G.plein_ecran, G.developpe], ['lis', G.plein_ecran, G.lisse_bords], ['dof', G.plein_ecran, G.profondeur], ['mes', G.plein_ecran, G.mesure], ['neb', G.boule, G.nebuleuse], ['coe', G.boule, G.coeur_galaxie], ['cpe', G.boule, G.coeur_peint], ['coq', G.boule, G.coquille_geante], ['pho', G.boule, G.photo], ['cop', G.plein_ecran, G.recopie], ['ro', G.roche_sommet, G.roche, ['p', 'n']], ['rn', G.roche_ombre, G.roche_noire, ['p']], ['pag', G.boule, G.panache_gaz], ['pac', G.boule, G.panache_cendres], ['aur', G.boule, G.aurore], ['apo', G.plein_ecran, G.aurore_pose], ['com', G.comete_place, G.comete, ['p', 'o', 'd']], ['cpo', G.plein_ecran, G.comete_pose], ['met', G.plein_ecran, G.meteo]];
   /* La préparation des shaders, au démarrage. On les confie tous d'un coup à la carte graphique, on attend qu'elle les ait traduits, puis chacun
      dessine un timbre invisible : elle termine alors son réglage, et plus rien ne saccade pendant le jeu. Le navigateur garde le résultat pour la fois suivante */
   /* Comment chaque programme sert vraiment en jeu (relevé sur la Terre, au sol, Saturne, Io, un trou noir, un pulsar, Orion…). La carte graphique
@@ -14706,6 +14874,7 @@ const Rendu = (() => {
     for (let k = 0; k < (nu ? 2 : 1); k++) { if (!AIR[k] || AIR[k].w !== w || AIR[k].h !== h) { jette(AIR[k]); AIR[k] = tex2(w, h); } frais(AIR[k]); gl.disable(gl.BLEND); const u = prend('ap'); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); f1(u.bas, S.bas); gl.uniform2f(u.pas, 1 / w, 1 / h); f1(u.jus, k); i1(u.pa, LEGER.air[0]); f1(u.vol, vol ? 1 : 0); lie(0, ter.t); i1(u.sol, 0); lie(4, o.b.an ? anneauTex(o.b) : bas.t); i1(u.ta, 4); lie(5, vol ? volu.t : bas.t); i1(u.nv, 5); lie(2, o.t?.nu || T.ciel[T.actif], gl.TEXTURE_CUBE_MAP); i1(u.tn, 2); f1(u.rai, rai); lie(6, rai ? RAI[1].t : bas.t); i1(u.oa, 6); nuee(u, s, null); quad(); }
   }
   /* Les astres qui font de l'ombre ici, et l'air de chacun : il courbe et rougit la lumière qui le frôle */
+  const vieilleOmbre = (u, s, S, t, b) => { f1(u.nu, t?.nu && !sans[0] && LEGER.nuo && !coupe.has('ombreN') ? (b.type === 1 ? .55 : .97) * (1 - forceOmbre(s, S, t)) : 0); };
   const plein16 = L => L.flat().concat(new Array(16 - L.length * 4).fill(0)); function eclipses(u, L) { f4(u.ecl, plein16(L.map(e => e.slice(0, 4)))); f4(u.eck, plein16(L.map(e => e.k || [0, 0, 0, 0]))); f4(u.ect, plein16(L.map(e => e.t || [1, 1, 1, 0]))); }
   /* Ce que l'air du bord d'un monde fait à la lumière. k : ce qu'il arrête au ras du sol, puis l'angle dont il la courbe (radians) ; t : l'ozone, puis son épaisseur (km) */
   function bordAir(b) { const A = air(b); if (!A.Hn) return null; if (b._bord?.A === A) return b._bord; const X = 1 / A.Hn, ch = Math.sqrt(2 * Math.PI * X), ab = A.ab || [0, 0, 0], oz = 7.3 * Math.sqrt(X / 750); return b._bord = { A, k: [...[0, 1, 2].map(i => ch * (A.R[i] + A.c[i] * A.M)), Math.min(.3, 2.9e-4 * ch * Math.min(1, b.atm || 1) * Math.min(3, 288 / Math.max(b.T, 40)))], t: [...ab.map(x => Math.exp(-x * oz)), A.Hn * b.R] }; }
@@ -14767,7 +14936,7 @@ const Rendu = (() => {
   const doux = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const tuU = new Float32Array(16), coupe = new Set(); // coupe : ce que l'essai de vitesse retire un instant
   // Les réglages qui allègent l'image. sans : ce qui n'est plus dessiné ; ter, omb : voir « eco » dans Clair ; air : les pas du regard dans l'air, de près et de loin
-  const LEGER = { sans: new Set(), ter: 1, omb: 1, air: [16, 11], blo: 2, vap: 1 }; /* vap : de combien l'image des brumes et des nuages en volume est plus petite */ coupe.has = k => Set.prototype.has.call(coupe, k) || LEGER.sans.has(k);
+  const LEGER = { sans: new Set(), ter: 1, omb: 1, air: [16, 11], blo: 2, vap: 1, nuc: 2, nuo: 2 }; /* vap : de combien l'image des brumes et des nuages en volume est plus petite */ coupe.has = k => Set.prototype.has.call(coupe, k) || LEGER.sans.has(k);
   const cartesO = [null, null]; let tourO = 0; window.__cO = cartesO;
   function cartes(s, o) {
     const S = o.sol, b = o.b, r = b.rep, dans = v => [0, 3, 6].map(k => v[0] * r[k] + v[1] * r[k + 1] + v[2] * r[k + 2]), so = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
@@ -14811,22 +14980,29 @@ const Rendu = (() => {
   /* Tout ce qui se peint à part (sol, nuages, brume, air) se fait avant d'ouvrir la grande image : une tablette la range et la recharge en entier à chaque aller-retour */
   function prepareSol(s, o) {
     const b = o.b, A = air(b), S = o.sol, t = o.t, V = T.ciel[T.actif]; tableLumiere(b, A); const omb = cartes(s, o), ombP = cartePierres(s, o, omb); toileSol(); vers(ter); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let u = prend('gr'); lumieres(u, s, o, A); f1(u.px, cam.px); f1(u.type, b.type); f1(u.mer, b.type === 2 || b.type === 3 ? 1 : 0); f1(u.vie, b.mod === 3 ? s.vie : 0); f1(u.amb, s.amb); f1(u.feu, s.feu); f1(u.lim, 2 / Math.log2(1 + b.R * 8 * 2000)); const c = Textures.recette(b).c; for (let i = 0; i < 3; i++) f3(u['c' + i], c[i]);
+    let u = prend('gr'); lumieres(u, s, o, A); vieilleOmbre(u, s, S, t, b); f1(u.px, cam.px); f1(u.type, b.type); f1(u.mer, b.type === 2 || b.type === 3 ? 1 : 0); f1(u.vie, b.mod === 3 ? s.vie : 0); f1(u.amb, s.amb); f1(u.feu, s.feu); f1(u.lim, 2 / Math.log2(1 + b.R * 8 * 2000)); const c = Textures.recette(b).c; for (let i = 0; i < 3; i++) f3(u['c' + i], c[i]);
     lie(0, t.c, gl.TEXTURE_CUBE_MAP); lie(1, t.o, gl.TEXTURE_CUBE_MAP); lie(2, t.nu || V, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); lie(4, b.an ? anneauTex(b) : bas.t); i1(u.tc, 0); i1(u.to, 1); i1(u.tn, 2); i1(u.br, 3); i1(u.ta, 4); const O = cartesO; f1(u.omb, omb); f4(u.lu, o.cl ? [...o.cl.l, o.cl.p] : [0, 1, 0, 0]); f1(u.lan, o.cl ? o.cl.ang : .01); for (let k = 0; k < 2; k++) { lie(5 + k, omb ? O[k].t : bas.t); i1(u['om' + k], 5 + k); /* la même carte, comparée par la carte graphique */ lie(9 + k, omb ? O[k].t : ombreVide()); i1(u['os' + k], 9 + k); gl.bindSampler(9 + k, compare()); if (omb) { gl.uniformMatrix3fv(u['K' + k], false, O[k].K); f3(u['e' + k], O[k].e); } }
     f3(u.eco, [LEGER.ter, LEGER.omb, coupe.has('reflets') ? 0 : 1]); { const gr = s.niv >= 1 && S.alt < .06 && !coupe.has('gravier') && !Set.prototype.has.call(coupe, 'pierres') /* sans les pierres, le gravier peint reste */; f1(u.gra, gr ? 1 : 0); lie(11, gr ? Sol.galets() : bas.t); i1(u.gal, 11); } { const m = s.hd && s.niv >= 2 && !coupe.has('matiere') ? Textures.matiereSol(b, s.hd === 2 ? 4096 : s.niv === 3 ? 2048 : 1024) : null; gl.uniform2f(u.hd, m ? m.a : 0, m ? m.n : 1); lie(12, m ? m.t : bas.t); i1(u.ms, 12); } solSousBrume(u, s, b); lie(7, ombP ? carteP.t : bas.t); i1(u.om2, 7); lie(8, ombP ? carteP.t : ombreVide()); i1(u.os2, 8); gl.bindSampler(8, compare()); f4(u.e2, ombP ? [...carteP.e, 1] : [1, 1, 1, 0]); if (ombP) { gl.uniformMatrix3fv(u.K2, false, carteP.K); f3(u.d2, O[0].c.map((v, k) => v - carteP.c[k])); }
     const r = b.rep, fr = x => x - Math.floor(x), ici = [0, 1, 2].map(k => S.off[0] * r[k * 3] + S.off[1] * r[k * 3 + 1] + S.off[2] * r[k * 3 + 2]); /* du plus proche au plus lointain : ce qui est caché derrière une montagne n'est pas peint */ for (const n of S.L) { const q = n.C; n.z = (q[0] - ici[0]) ** 2 + (q[1] - ici[1]) ** 2 + (q[2] - ici[2]) ** 2; } S.L.sort((a, b) => a.z - b.z); if (!coupe.has('sol')) { /* tout ce qui change d'une tuile à l'autre part en un seul envoi */ const Q = tuU, c0 = omb ? O[0].c : [0, 0, 0], c1 = omb ? O[1].c : [0, 0, 0]; for (const n of S.L) { const q = n.C, a = Math.min(1, (s.tm - n.t0) / .45); for (let k = 0; k < 3; k++) { Q[k] = r[k] * q[0] + r[3 + k] * q[1] + r[6 + k] * q[2] - S.off[k]; Q[4 + k] = q[k] / b.R; Q[8 + k] = q[k] - c0[k]; Q[12 + k] = q[k] - c1[k]; Q[7 + 4 * k] = fr(q[k] / 16); } Q[3] = a * a * (3 - 2 * a); gl.uniform4fv(u.tu, Q); Sol.dessine(n); } }
-    if (S.P && !coupe.has('sol')) { const dans = v => [0, 3, 6].map(k => v[0] * r[k] + v[1] * r[k + 1] + v[2] * r[k + 2]); Sol.voitPierres(ici.map((x, i) => x - S.P.anc[i]), dans(cam.r), dans(cam.u), dans(cam.f), 1 / cam.foc[0], (1 + Math.abs(cam.dy || 0)) / cam.foc[1]); const P = S.P, l = Math.hypot(...ici), v = prend('pi'); lumieres(v, s, o, A); f1(v.px, cam.px); f1(v.type, b.type); f1(v.amb, s.amb); f1(v.lim, 2 / Math.log2(1 + b.R * 8 * 2000)); for (let i = 0; i < 3; i++) f3(v['c' + i], c[i]); posePierres(v, P, ici, ici.map(x => x / l)); f3(v.a0, P.anc.map(x => x / b.R)); /* au ras de l'horizon, les pierres n'ont pas leur propre carte, mais celles du relief disent déjà si une montagne cache l'étoile */ f1(v.omb, omb > 0 ? (ombP ? 1 : .5) : 0); f4(v.lu, o.cl ? [...o.cl.l, o.cl.p] : [0, 1, 0, 0]); f1(v.lan, o.cl ? o.cl.ang : .01); if (omb > 0) { gl.uniformMatrix3fv(v.K0, false, O[0].K); f3(v.e0, O[0].e); f3(v.dk0, P.anc.map((x, k) => x - O[0].c[k])); gl.uniformMatrix3fv(v.K1, false, O[1].K); f3(v.e1, O[1].e); f3(v.dk1, P.anc.map((x, k) => x - O[1].c[k])); if (ombP) { gl.uniformMatrix3fv(v.K2, false, carteP.K); f3(v.e2, carteP.e); f3(v.dk2, P.anc.map((x, k) => x - carteP.c[k])); } }
+    if (S.P && !coupe.has('sol')) { const dans = v => [0, 3, 6].map(k => v[0] * r[k] + v[1] * r[k + 1] + v[2] * r[k + 2]); Sol.voitPierres(ici.map((x, i) => x - S.P.anc[i]), dans(cam.r), dans(cam.u), dans(cam.f), 1 / cam.foc[0], (1 + Math.abs(cam.dy || 0)) / cam.foc[1]); const P = S.P, l = Math.hypot(...ici), v = prend('pi'); lumieres(v, s, o, A); vieilleOmbre(v, s, S, t, b); f1(v.px, cam.px); f1(v.type, b.type); f1(v.amb, s.amb); f1(v.lim, 2 / Math.log2(1 + b.R * 8 * 2000)); for (let i = 0; i < 3; i++) f3(v['c' + i], c[i]); posePierres(v, P, ici, ici.map(x => x / l)); f3(v.a0, P.anc.map(x => x / b.R)); /* au ras de l'horizon, les pierres n'ont pas leur propre carte, mais celles du relief disent déjà si une montagne cache l'étoile */ f1(v.omb, omb > 0 ? (ombP ? 1 : .5) : 0); f4(v.lu, o.cl ? [...o.cl.l, o.cl.p] : [0, 1, 0, 0]); f1(v.lan, o.cl ? o.cl.ang : .01); if (omb > 0) { gl.uniformMatrix3fv(v.K0, false, O[0].K); f3(v.e0, O[0].e); f3(v.dk0, P.anc.map((x, k) => x - O[0].c[k])); gl.uniformMatrix3fv(v.K1, false, O[1].K); f3(v.e1, O[1].e); f3(v.dk1, P.anc.map((x, k) => x - O[1].c[k])); if (ombP) { gl.uniformMatrix3fv(v.K2, false, carteP.K); f3(v.e2, carteP.e); f3(v.dk2, P.anc.map((x, k) => x - carteP.c[k])); } }
       for (const [k, n] of [[0, 'tc'], [2, 'tn'], [3, 'br'], [4, 'ta'], [5, 'om0'], [6, 'om1'], [7, 'om2'], [8, 'os2'], [9, 'os0'], [10, 'os1']]) i1(v[n], k); Sol.dessinePierres(); }
     jetteZ(); gl.bindSampler(8, null); gl.bindSampler(9, null); gl.bindSampler(10, null); gl.disable(gl.DEPTH_TEST);
     /* Les nuages en volume, calculés sur une image deux fois plus petite */
-    const veut = s.nuages && !coupe.has('air') && t.nu && !sans[0] && S.ht < .06, vol = veut && S.ht < .024; if (veut && !vol) cartesNuages(s, o, S.hc, true); /* pas encore visibles : on peint leurs cartes en descendant, une par image */ if (vol) { /* leur image n'a pas besoin de dépasser 900 points de large */ /* en HD, une image plus grande : 1150 points de large, puis 1500 */ const fin = s.hd && s.niv >= 2 ? s.hd : 0, fv = Math.max([2, 1.6, 1.3][fin], Math.min(3.5, ter.w / [900, 1150, 1500][fin])) * LEGER.vap, w = Math.ceil(ter.w / fv), h = Math.ceil(ter.h / fv); if (!volu || volu.w !== w || volu.h !== h) { jette(volu); volu = tex2(w, h); } const nua = cartesNuages(s, o, S.hc); gl.disable(gl.BLEND); frais(volu); u = prend('nv'); nua.forEach((N, k) => { gl.uniformMatrix3fv(u['N' + k], false, N.m); lie(4 + k, N.b); i1(u['n' + k], 4 + k); }); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); if (u.pas) gl.uniform2f(u.pas, 1 / w, 1 / h); lie(0, ter.t); lie(2, t.nu, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); f1(u.hau, s.niv >= 2 && !coupe.has('hauts') && (b.type === 2 || b.type === 3) ? 1 : 0); quad(); reduit(volu); }
+    const onu = forceOmbre(s, S, t); const veut = s.nuages && !coupe.has('air') && !coupe.has('nuages') && t.nu && !sans[0] && S.ht < .06, vol = veut && S.ht < .024; if (veut && !vol) cartesNuages(s, o, S.hc, true); /* pas encore visibles : on peint leurs cartes en descendant, une par image */ if (vol) { /* leur image n'a pas besoin de dépasser 900 points de large */ /* en HD, une image plus grande : 1150 points de large, puis 1500 */ const fin = s.hd && s.niv >= 2 ? s.hd : 0, fv = Math.max([2, 1.6, 1.3][fin], Math.min(3.5, ter.w / [900, 1150, 1500][fin])) * LEGER.vap * [1.8, 1.35, 1][LEGER.nuc], w = Math.ceil(ter.w / fv), h = Math.ceil(ter.h / fv); if (!volu || volu.w !== w || volu.h !== h) { jette(volu); volu = tex2(w, h); } const nua = cartesNuages(s, o, S.hc); gl.disable(gl.BLEND); frais(volu); u = prend('nv'); nua.forEach((N, k) => { gl.uniformMatrix3fv(u['N' + k], false, N.m); lie(4 + k, N.b); i1(u['n' + k], 4 + k); }); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); if (u.pas) gl.uniform2f(u.pas, 1 / w, 1 / h); lie(0, ter.t); lie(2, t.nu, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); f1(u.hau, s.niv >= 2 && !coupe.has('hauts') && (b.type === 2 || b.type === 3) ? 1 : 0); i1(u.npa, [6, 8, 12][LEGER.nuc]); quad(); reduit(volu); if (onu) ombreNuages(s, o, A, nua); }
     const bru = brumes(s, o, A); if (bru) reduit(bru);
     if (!coupe.has('air')) cielPetit(s, o, A, vol, omb); if (s.mto && !mo) meteo(s, o); return { sol: o, vol, bru };
+  }
+  /* L'ombre des nuages au sol. force : 0 sans, 1 quand elle est calculée d'après les vrais nuages ; plus haut, la carte du monde suffit */
+  const ONU = [null, null], forceOmbre = (s, S, t) => LEGER.nuo > 1 && s.nuages && !coupe.has('air') && !coupe.has('nuages') && !coupe.has('ombreN') && t.nu && !sans[0] && s.niv >= 1 ? doux((.024 - S.ht) / .012) : 0;
+  function ombreNuages(s, o, A, nua) {
+    const S = o.sol, b = o.b, t = o.t, w = Math.ceil(ter.w / 2), h = Math.ceil(ter.h / 2); for (let k = 0; k < 2; k++) if (!ONU[k] || ONU[k].w !== w || ONU[k].h !== h) { jette(ONU[k]); ONU[k] = tex2(w, h); }
+    gl.disable(gl.BLEND); frais(ONU[0]); let u = prend('on'); nua.forEach((N, k) => { gl.uniformMatrix3fv(u['N' + k], false, N.m); lie(4 + k, N.b); i1(u['n' + k], 4 + k); }); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); gl.uniform2f(u.pas, 1 / w, 1 / h); lie(0, ter.t); lie(2, t.nu, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); f1(u.hau, s.niv >= 2 && !coupe.has('hauts') && (b.type === 2 || b.type === 3) ? 1 : 0); quad();
+    frais(ONU[1]); u = prend('ol'); lie(0, ONU[0].t); i1(u.om, 0); quad();
   }
   const avance = { sol: null, vol: false, bru: null, aur: null, vuA: false };
   function poseSol(s, o, { vol, bru }) {
     const b = o.b, A = air(b), S = o.sol, t = o.t, V = T.ciel[T.actif]; let u;
-    vers(cible); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = prend('pp'); lie(1, AIR[0] ? AIR[0].t : bas.t); i1(u.ai, 1); lie(8, AIR[1] ? AIR[1].t : bas.t); i1(u.an2, 8); f1(u.bru, bru ? 1 : 0); lie(13, bru ? bru.t : bas.t); i1(u.bu, 13); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); f1(u.bas, S.bas); f1(u.fon, S.fon); f1(u.vol, vol ? 1 : 0); f1(u.gra, s.niv >= 2 && !window.__leger && !window.__sansgrain ? 1 : 0); f1(u.ora, orage(b, s)); f1(u.orn, s.orn); lie(5, vol ? volu.t : bas.t); i1(u.nv, 5); lie(0, ter.t); lie(2, t.nu || V, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); lie(4, b.an ? anneauTex(b) : bas.t); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); i1(u.ta, 4); nuee(u, s, t.nu); prendsLoupes(u, o.lou, 6); if (!coupe.has('air')) quad(); else { u = prend('bp'); i1(u.bu, 13); i1(u.sol, 0); f1(u.bru, bru ? 1 : 0); quad(); } /* l'essai de vitesse retire l'air et les nuages, mais garde le sol et la brume : chacun sa ligne */
+    vers(cible); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = prend('pp'); lie(1, AIR[0] ? AIR[0].t : bas.t); i1(u.ai, 1); lie(8, AIR[1] ? AIR[1].t : bas.t); i1(u.an2, 8); f1(u.bru, bru ? 1 : 0); lie(13, bru ? bru.t : bas.t); i1(u.bu, 13); f3(u.c, o.c); f1(u.Rq, 2); f1(u.plein, 1); lumieres(u, s, o, A); f1(u.ht, S.ht); f1(u.bas, S.bas); f1(u.fon, S.fon); f1(u.vol, vol ? 1 : 0); { const k = vol && ONU[1] ? forceOmbre(s, S, t) : 0; f1(u.ono, k * (b.type === 1 ? .55 : .97)); lie(14, k ? ONU[1].t : bas.t); i1(u.on, 14); } f1(u.gra, s.niv >= 2 && !window.__leger && !window.__sansgrain ? 1 : 0); f1(u.ora, orage(b, s)); f1(u.orn, s.orn); lie(5, vol ? volu.t : bas.t); i1(u.nv, 5); lie(0, ter.t); lie(2, t.nu || V, gl.TEXTURE_CUBE_MAP); lie(3, T.br, gl.TEXTURE_3D); lie(4, b.an ? anneauTex(b) : bas.t); i1(u.sol, 0); i1(u.tn, 2); i1(u.br, 3); i1(u.ta, 4); nuee(u, s, t.nu); prendsLoupes(u, o.lou, 6); if (!coupe.has('air')) quad(); else { u = prend('bp'); i1(u.bu, 13); i1(u.sol, 0); f1(u.bru, bru ? 1 : 0); quad(); } /* l'essai de vitesse retire l'air et les nuages, mais garde le sol et la brume : chacun sa ligne */
   }
   /* Le temps qu'il fait au-dessus du voyageur : un point peint par la carte graphique, relu une image plus tard sans la faire attendre */
   const temps = { nuage: 0, eclair: 0, averse: 0, id: null }; let so1 = null;
@@ -15000,7 +15176,13 @@ const Rendu = (() => {
   /* Le temps de la carte graphique, quand le navigateur sait le donner */
   const chr = { x: undefined, q: null, ms: 0 }; function chronoDebut() { if (chr.x === undefined) chr.x = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!chr.x) return false; if (chr.q) { if (!gl.getQueryParameter(chr.q, gl.QUERY_RESULT_AVAILABLE)) return false; if (!gl.getParameter(chr.x.GPU_DISJOINT_EXT)) { const m = gl.getQueryParameter(chr.q, gl.QUERY_RESULT) / 1e6; chr.ms = chr.ms ? chr.ms * .8 + m * .2 : m; } gl.deleteQuery(chr.q); } chr.q = gl.createQuery(); gl.beginQuery(chr.x.TIME_ELAPSED_EXT, chr.q); return true; }
   const blanc = s => { const o = s.corps.find(o => o.sol && o.b && !o.b.forme), A = o && air(o.b); if (!A || !A.Hn) return [1, 1, 1]; const v = o.sol.off, d = Math.hypot(...v); return Ciel.blancOeil(A, (v[0] * o.L[0] + v[1] * o.L[1] + v[2] * o.L[2]) / d / Math.hypot(...o.L), Math.max(0, o.sol.ht / A.Hn)); };
-  function dessine(s) { const c = s.chrono && !mo && chronoDebut(), v = peinsTout(s); if (c) gl.endQuery(chr.x.TIME_ELAPSED_EXT); return v; }
+  /* En combien de temps une image est prête, du début des calculs à la fin du travail de la carte graphique (ms). On pose une marque à la fin de l'image, puis on revient voir
+     toutes les 2 ms si elle est passée. Une image sur douze suffit */
+  const pret = { ms: 0, n: 0, s: null, dessin: 0 }; function chronometre(t0) {
+    if (window.__sync || pret.s || ++pret.n % 12) return; const q = pret.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!q) return;
+    const voit = () => { const e = gl.clientWaitSync(q, 0, 0), d = performance.now() - t0; if (e === gl.TIMEOUT_EXPIRED && d < 400) return setTimeout(voit, 2); gl.deleteSync(q); pret.s = null; if (e !== gl.WAIT_FAILED) pret.ms = pret.ms ? pret.ms * .7 + d * .3 : d; }; setTimeout(voit, 2);
+  }
+  function dessine(s) { const c = s.chrono && !mo && chronoDebut(), t1 = performance.now(), v = peinsTout(s); pret.dessin = pret.dessin * .9 + (performance.now() - t1) * .1; if (c) gl.endQuery(chr.x.TIME_ELAPSED_EXT); return v; }
   function peinsTout(s) { NC = [448, 768, 1280][s.hd || 0];
     if (coupe.has('voisin')) for (const o of s.corps) o.cl = null;
     if (coupe.has('lueur')) s.lisse = false;
@@ -15033,7 +15215,7 @@ const Rendu = (() => {
     carreau(s, x, y) { mo.x = x; mo.y = y; dessine(s); }, lis(x, y, w, h, D) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, D); },
     fin() { if (!mo) return; jette(mo.lueur); mo = null; dpr = 0; jette(doux2); doux2 = null; }
   };
-  return { /* les ombres seront refaites à la prochaine image, avec tout le sol arrivé */ ombresNeuves() { for (const m of cartesO) if (m) { m.neuf = -1; m.tm = -1e9; } }, /* le même bruit que la carte graphique, au point le plus proche */ bruit: p => { const q = p.map(x => Math.floor((x - Math.floor(x)) * 64) & 63); return T.cube ? T.cube[(q[2] * 4096 + q[1] * 64 + q[0]) * 4] : 0; },  retire: x => { sans = x; }, coupe, LEGER, temps, averses, get points() { return [cible.w, cible.h]; }, get gpu() { return chr.ms; }, photo, anneauOp, anneauMoy, air, bordAir, init, prepare, PROGS, __P: P, matiere, taille, camera, hors, rayonNuee, projette, rayon, dessine, cam, cuit, get gl() { return gl; }, get dpr() { return dpr; }, get mel() { return mel; } };
+  return { /* les ombres seront refaites à la prochaine image, avec tout le sol arrivé */ ombresNeuves() { for (const m of cartesO) if (m) { m.neuf = -1; m.tm = -1e9; } }, /* le même bruit que la carte graphique, au point le plus proche */ bruit: p => { const q = p.map(x => Math.floor((x - Math.floor(x)) * 64) & 63); return T.cube ? T.cube[(q[2] * 4096 + q[1] * 64 + q[0]) * 4] : 0; },  retire: x => { sans = x; }, coupe, LEGER, temps, averses, pret, chronometre, get points() { return [cible.w, cible.h]; }, get gpu() { return chr.ms; }, photo, anneauOp, anneauMoy, air, bordAir, init, prepare, PROGS, __P: P, matiere, taille, camera, hors, rayonNuee, projette, rayon, dessine, cam, cuit, get gl() { return gl; }, get dpr() { return dpr; }, get mel() { return mel; } };
 })();
 
 </script><script>
@@ -16098,17 +16280,17 @@ const Video = (() => {
   const op = (k, x, v) => `<button class="opt" data-a="opt:${k}" aria-pressed="${!!v}"><span>${x}</span><small>${v ? 'Oui' : 'Non'}</small></button>`;
   const combienA = () => { const L = sys.B.filter(b => b.ast && !b.comete), n = L.filter(tailleOK).length; return L.length ? `Ici : ${nf(n)} affiché${n > 1 ? 's' : ''} sur ${nf(L.length)}.${sys.S.id === 'S' ? ' La recherche les trouve tous.' : ''}` : 'Aucun astéroïde ici.'; };
   /* Alléger l'image : chaque réglage a sa valeur normale, et les profils les changent d'un coup. Les photos et les vidéos gardent toujours toute la qualité */
-  const ECO0 = { fin: 1, ter: 2, atm: 2, omb: 2, rai: true, nua: true, pie: 2, blo: 2, ref: true, lue: true, voi: true, neb: true }, PROFILS = { tout: ['Tout afficher', {}], equi: ['Équilibré', { fin: .85, atm: 1, omb: 1, nua: false }], leger: ['Léger', { fin: .7, ter: 1, atm: 1, omb: 1, rai: false, nua: false, pie: 1, blo: 1, voi: false, neb: false }], mini: ['Minimum', { fin: .55, ter: 1, atm: 0, omb: 0, rai: false, nua: false, pie: 0, blo: 0, ref: false, lue: false, voi: false, neb: false }] };
+  const ECO0 = { fin: 1, ter: 2, atm: 2, omb: 2, rai: true, nua: true, nuc: 2, nuh: true, nuo: 2, pie: 2, blo: 2, ref: true, lue: true, voi: true, neb: true }, PROFILS = { tout: ['Tout afficher', {}], equi: ['Équilibré', { fin: .85, atm: 1, omb: 1, nua: false, nuc: 1, nuo: 1 }], leger: ['Léger', { fin: .7, ter: 1, atm: 1, omb: 1, rai: false, nua: false, nuc: 1, nuh: false, nuo: 1, pie: 1, blo: 1, voi: false, neb: false }], mini: ['Minimum', { fin: .55, ter: 1, atm: 0, omb: 0, rai: false, nua: false, nuc: 0, nuh: false, nuo: 0, pie: 0, blo: 0, ref: false, lue: false, voi: false, neb: false }] };
   const plein = () => cadre || rejeu, eco = k => plein() ? ECO0[k] : ui.eco?.[k] ?? ECO0[k], profil = () => Object.keys(PROFILS).find(p => Object.keys(ECO0).every(k => (ui.eco?.[k] ?? ECO0[k]) === (PROFILS[p][1][k] ?? ECO0[k])));
-  function regleEco() { const L = Rendu.LEGER, X = L.sans; X.clear(); L.ter = [2.6, 1.6, 1, 1][eco('ter')]; L.omb = eco('omb') > 1 ? 1 : .5; L.air = [[7, 6], [10, 8], [16, 11]][eco('atm')]; L.vap = [1.7, 1.3, 1][eco('atm')]; L.blo = eco('blo'); for (const [k, x] of [['omb', 'ombres'], ['rai', 'rais'], ['pie', 'pierres'], ['blo', 'blocs'], ['ref', 'reflets'], ['lue', 'lueurs'], ['voi', 'voisin'], ['ter', 'matiere'], ['ter', 'gravier']]) if (!eco(k)) X.add(x); if (ui.dbg) for (const x of dbgOff) X.add(x); }
+  function regleEco() { const L = Rendu.LEGER, X = L.sans; X.clear(); L.ter = [2.6, 1.6, 1, 1][eco('ter')]; L.omb = eco('omb') > 1 ? 1 : .5; L.air = [[7, 6], [10, 8], [16, 11]][eco('atm')]; L.vap = [1.7, 1.3, 1][eco('atm')]; L.blo = eco('blo'); L.nuc = eco('nuc'); L.nuo = eco('nuo'); for (const [k, x] of [['omb', 'ombres'], ['rai', 'rais'], ['nuh', 'hauts'], ['pie', 'pierres'], ['blo', 'blocs'], ['ref', 'reflets'], ['lue', 'lueurs'], ['voi', 'voisin'], ['ter', 'matiere'], ['ter', 'gravier']]) if (!eco(k)) X.add(x); if (ui.dbg) for (const x of dbgOff) X.add(x); }
   const eclT = () => ui.ecl ? Math.round(ui.ecl * 100) + ' %' : 'aucun';
   const evT = () => ui.ev ? `${ui.ev > 0 ? '+' : '−'}${nf(Math.abs(ui.ev), 1)} cran${Math.abs(ui.ev) >= 2 ? 's' : ''}` : 'normale', oui = v => v ? 'oui' : 'non', parmi = (k, L) => (L.find(x => String(x[0]) === String(k)) || ['', ''])[1];
   /* Les options, rangées par tiroirs : la première page dit où en est chacun, et chaque tiroir tient presque dans l'écran */
   let tiroir = null, raz = null; const TIROIRS = {
     qualite: ['Qualité de l’image', () => `${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]}, textures ${parmi(+ui.hd || 0, [[0, 'normales'], [1, 'HD'], [2, 'HD+']])}`, () => `<h3>Qualité d’image</h3><div class="puces">${[['auto', 'Auto'], ['3', 'Ultra'], ['2', 'Belle'], ['1', 'Moyenne'], ['0', 'Rapide']].map(([k, x]) => `<button class="puce" data-a="qual:${k}" aria-pressed="${ui.qual === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">En ce moment : ${['rapide', 'moyenne', 'belle', 'ultra'][niveauQ()]}. En Auto, le jeu passe tout seul en Ultra si votre appareil est assez puissant, et redescend si l’image ralentit.</p><h3>Textures</h3><div class="puces">${[[0, 'Normales'], [1, 'HD'], [2, 'HD+']].map(([k, x]) => `<button class="puce" data-a="hd:${k}" aria-pressed="${(+ui.hd || 0) === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">HD : un sol, des nuages et une Voie lactée bien plus fins, et des brumes plus fines sur les photos, à toutes les hauteurs. HD+ : des images en 4K, pour les plus grosses machines ; il faut beaucoup de mémoire. Il faut la qualité Belle ou Ultra.</p><h3>Nuages vus de près</h3><div class="puces">${[['auto', 'Auto'], ['plat', 'Peinture'], ['vol', 'En volume']].map(([k, x]) => `<button class="puce" data-a="nua:${k}" aria-pressed="${(ui.nua || 'auto') === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">En volume, on peut voler à travers. C’est beau mais lourd à calculer : en Auto, seulement avec la qualité Ultra.</p><h3>Anti-aliasing</h3><div class="puces">${[['auto', 'Auto'], ['oui', 'Oui'], ['non', 'Non']].map(([k, x]) => `<button class="puce" data-a="aa:${k}" aria-pressed="${(ui.aa || 'auto') === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">Adoucit les bords en escalier des montagnes et des planètes. Les étoiles restent des points nets.</p><div class="puces" style="margin-top:14px"><button class="puce" data-a="tir:zero">Remettre les réglages de départ</button></div>`],
-    fluide: ['Fluidité', () => `${ui.f30 ? '30 images/s stables' : 'Vitesse maximum'}, compteur : ${oui(ui.fps)}`, () => `${op('res', 'Finesse qui s’adapte', ui.res !== false)}<p style="margin:8px 0 10px">L’image perd un peu de finesse quand l’appareil force, puis la retrouve, pour rester fluide.</p>${op('f30', '30 images/s stables', ui.f30)}<p style="margin:8px 0 10px">Un rythme régulier, sans à-coups. La puissance qui reste sert à une image plus fine, et l’appareil chauffe moins.</p>${op('fps', 'Compteur d’images par seconde', ui.fps)}<div class="puces" style="margin-top:10px"><button class="puce" data-a="essai">Trouver ce qui ralentit</button></div><p style="margin-top:10px">Une dizaine de secondes d’essai à l’endroit où vous êtes : le jeu retire une chose à la fois et mesure ce qu’elle coûte.</p><div class="puces" style="margin-top:14px"><button class="puce" data-a="tir:zero">Remettre les réglages de départ</button></div>`],
+    fluide: ['Fluidité', () => `${ui.f30 ? '30 images/s stables' : 'Vitesse maximum'}, compteur : ${oui(ui.fps)}`, () => `${op('res', 'Finesse qui s’adapte', ui.res !== false)}<p style="margin:8px 0 10px">L’image perd un peu de finesse quand l’appareil force, puis la retrouve, pour rester fluide.</p>${op('f30', '30 images/s stables', ui.f30)}<p style="margin:8px 0 10px">Un rythme régulier, sans à-coups. La puissance qui reste sert à une image plus fine, et l’appareil chauffe moins.</p>${op('fps', 'Compteur d’images par seconde', ui.fps)}<div class="puces" style="margin-top:10px"><button class="puce" data-a="essai">Trouver ce qui ralentit</button></div><p style="margin-top:10px">Une vingtaine de secondes d’essai à l’endroit où vous êtes : le jeu retire une chose à la fois et mesure ce qu’elle coûte.</p><div class="puces" style="margin-top:14px"><button class="puce" data-a="tir:zero">Remettre les réglages de départ</button></div>`],
     alleger: ['Alléger l’image', () => { const p = profil(); return p ? PROFILS[p][0] : 'Personnalisé'; }, () => { const v = k => ui.eco?.[k] ?? ECO0[k], ch = (t, k, L) => `<h3>${t}</h3><div class="puces">${L.map(([n, x]) => `<button class="puce" data-a="eco:${k}:${n}" aria-pressed="${v(k) === n}">${x}</button>`).join('')}</div>`, on = (k, x) => `<button class="opt" data-a="eco:${k}:${v(k) ? 0 : 1}" aria-pressed="${!!v(k)}"><span>${x}</span><small>${v(k) ? 'Oui' : 'Non'}</small></button>`, p = profil(), nv = v('nua') && (ui.nua === 'vol' || ui.nua !== 'plat' && niveauQ() === 3);
-      return `<p>Si l’image ralentit ou si l’appareil chauffe, commencez par un profil. Vos photos et vos vidéos gardent toute la qualité.</p><h3>Profil</h3><div class="puces">${Object.entries(PROFILS).map(([k, [x]]) => `<button class="puce" data-a="prof:${k}" aria-pressed="${p === k}">${x}</button>`).join('')}</div>${p ? '' : '<p style="margin-top:10px">En ce moment : personnalisé.</p>'}${ch('Finesse de l’image', 'fin', [[1, '100 %'], [.85, '85 %'], [.7, '70 %'], [.55, '55 %'], [.4, '40 %']])}<p style="margin-top:10px">Le réglage qui soulage le plus, partout. Les textes et les boutons restent nets.</p>${ch('Qualité du terrain', 'ter', [[3, 'Très fine'], [2, 'Normale'], [1, 'Légère'], [0, 'Minimum']])}<p style="margin-top:10px">Le relief et le grain du sol. « Très fine » demande plus de puissance et de mémoire.</p>${ch('Qualité de l’atmosphère', 'atm', [[2, 'Fine'], [1, 'Normale'], [0, 'Simple']])}<p style="margin-top:10px">L’air, les brumes et les nuages en volume.</p>${ch('Ombres du relief', 'omb', [[2, 'Fines'], [1, 'Simples'], [0, 'Aucune']])}<p style="margin-top:10px">Même sans elles, les montagnes gardent leur côté sombre.</p>${ch('Pierres au sol', 'pie', [[2, 'Toutes'], [1, 'Moins'], [0, 'Aucune']])}${ch('Blocs dans les anneaux', 'blo', [[2, 'Tous'], [1, 'Moins'], [0, 'Aucun']])}<h3>Reflets</h3>${on('ref', 'Reflets sur l’eau et la glace')}<p style="margin:10px 0">Dans l’objectif de la caméra :</p><div class="puces">${[[0, 'Aucun'], [1, 'Léger'], [2, 'Cinéma']].map(([k, x]) => `<button class="puce" data-a="obj:${k}" aria-pressed="${(ui.obj ?? 1) === k}">${x}</button>`).join('')}</div><h3>Effets</h3>${on('rai', 'Ombre des montagnes dans l’air')}<button class="opt" data-a="eco:nua:${nv ? 0 : 1}" aria-pressed="${nv}"><span>Nuages en volume</span><small>${nv ? 'Oui' : 'Non'}</small></button>${op('bru', 'Brumes et poussière', ui.bru !== false)}${on('lue', 'Halo autour des lumières')}${on('voi', 'Lumière des lunes et des géantes sur le sol')}${on('neb', 'Nébuleuses fines')}<div class="puces" style="margin-top:14px"><button class="puce" data-a="essai">Trouver ce qui ralentit</button><button class="puce" data-a="prof:tout">Tout remettre</button></div>`; }],
+      return `<p>Si l’image ralentit ou si l’appareil chauffe, commencez par un profil. Vos photos et vos vidéos gardent toute la qualité.</p><h3>Profil</h3><div class="puces">${Object.entries(PROFILS).map(([k, [x]]) => `<button class="puce" data-a="prof:${k}" aria-pressed="${p === k}">${x}</button>`).join('')}</div>${p ? '' : '<p style="margin-top:10px">En ce moment : personnalisé.</p>'}${ch('Finesse de l’image', 'fin', [[1, '100 %'], [.85, '85 %'], [.7, '70 %'], [.55, '55 %'], [.4, '40 %']])}<p style="margin-top:10px">Le réglage qui soulage le plus, partout. Les textes et les boutons restent nets.</p>${ch('Qualité du terrain', 'ter', [[3, 'Très fine'], [2, 'Normale'], [1, 'Légère'], [0, 'Minimum']])}<p style="margin-top:10px">Le relief et le grain du sol. « Très fine » demande plus de puissance et de mémoire.</p>${ch('Qualité de l’atmosphère', 'atm', [[2, 'Fine'], [1, 'Normale'], [0, 'Simple']])}<p style="margin-top:10px">L’air, les brumes et les nuages en volume.</p><h3>Nuages</h3><button class="opt" data-a="eco:nua:${nv ? 0 : 1}" aria-pressed="${nv}"><span>Nuages en volume</span><small>${nv ? 'Oui' : 'Non'}</small></button>${nv ? on('nuh', 'Nuages de haute altitude') + ch('Calcul des nuages', 'nuc', [[2, 'Complet'], [1, 'Léger'], [0, 'Minimum']]) + '<p style="margin-top:10px">Léger et Minimum allègent un peu l’image près des nuages, qui deviennent plus flous. Pour gagner davantage, coupez les nuages en volume ou baissez la finesse.</p>' : '<p style="margin:10px 0">Sans eux, les nuages sont peints à plat : c’est le plus léger.</p>'}${ch('Ombre des nuages', 'nuo', [[2, 'Fine'], [1, 'Simple'], [0, 'Aucune']])}<p style="margin-top:10px">Sur le sol et la mer. Fine : elle a la forme de chaque nuage et s’allonge le soir ; il lui faut les nuages en volume. Simple : de grandes zones plus sombres.</p>${ch('Ombres du relief', 'omb', [[2, 'Fines'], [1, 'Simples'], [0, 'Aucune']])}<p style="margin-top:10px">Même sans elles, les montagnes gardent leur côté sombre.</p>${ch('Pierres au sol', 'pie', [[2, 'Toutes'], [1, 'Moins'], [0, 'Aucune']])}${ch('Blocs dans les anneaux', 'blo', [[2, 'Tous'], [1, 'Moins'], [0, 'Aucun']])}<h3>Reflets</h3>${on('ref', 'Reflets sur l’eau et la glace')}<p style="margin:10px 0">Dans l’objectif de la caméra :</p><div class="puces">${[[0, 'Aucun'], [1, 'Léger'], [2, 'Cinéma']].map(([k, x]) => `<button class="puce" data-a="obj:${k}" aria-pressed="${(ui.obj ?? 1) === k}">${x}</button>`).join('')}</div><h3>Effets</h3>${on('rai', 'Ombre des montagnes dans l’air')}${op('bru', 'Brumes et poussière', ui.bru !== false)}${on('lue', 'Halo autour des lumières')}${on('voi', 'Lumière des lunes et des géantes sur le sol')}${on('neb', 'Nébuleuses fines')}<div class="puces" style="margin-top:14px"><button class="puce" data-a="essai">Trouver ce qui ralentit</button><button class="puce" data-a="prof:tout">Tout remettre</button></div>`; }],
     lumiere: ['Lumière', () => `${ui.expo === 'reel' ? 'Réaliste' : 'Tout visible'}, luminosité ${evT()}`, () => `<h3>Lumière</h3><div class="puces">${[['reel', 'Réaliste'], ['tout', 'Tout visible']].map(([k, x]) => `<button class="puce" data-a="expo:${k}" aria-pressed="${ui.expo === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">Réaliste : l’image s’adapte comme un œil. Une planète éclairée efface les étoiles, et elles reviennent dans le noir. Les nébuleuses y sont pâles et presque grises, comme en vrai. Tout visible : planètes et étoiles ensemble, et les nébuleuses avec leurs couleurs de photo.</p><label for="ev">Luminosité : <span id="evv">${evT()}</span></label><input id="ev" type="range" min="-4" max="4" step=".1" value="${ui.ev}"><label for="ecl">Éclat des planètes vues de loin : <span id="eclv">${eclT()}</span></label><input id="ecl" type="range" min="0" max="2" step=".1" value="${ui.ecl}"><h3>Effet Doppler</h3><div class="puces">${[['1', 'Réel'], ['.4', 'Adouci'], ['0', 'Aucun']].map(([k, x]) => `<button class="puce" data-a="dop:${k}" aria-pressed="${ui.dop === k}">${x}</button>`).join('')}</div><p style="margin:10px 0">En allant très vite, les étoiles de devant se resserrent et bleuissent, celles de derrière rougissent et s’éteignent. En mode Voler, le calcul est exact jusqu’à la vitesse de la lumière. Au-delà, il est freiné pour que le ciel reste visible. Pendant les voyages automatiques, l’effet reste léger.</p>`],
     camera: ['Caméra et photo', () => `Objectif ${parmi(ui.obj ?? 1, [[0, 'sans effet'], [1, 'léger'], [2, 'cinéma']])}${PHOTO ? `, photos en ${(PAPIER[ui.pap || 'a3'] || ['', ''])[1]}` : ''}`, () => `<h3>Objectif de la caméra</h3><div class="puces">${[[0, 'Aucun'], [1, 'Léger'], [2, 'Cinéma']].map(([k, x]) => `<button class="puce" data-a="obj:${k}" aria-pressed="${(ui.obj ?? 1) === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">Face à une étoile, la lumière joue dans les verres : de fins rayons, une file de reflets pâles et un léger voile. « Aucun » montre ce que verrait un œil.</p><h3>Angle de vue</h3><label for="fov">Angle de vue : <span id="fovv">${fovT()}</span></label><input id="fov" type="range" min="12" max="110" step="1" value="${Math.round(fovG())}"><div class="puces">${[[0, 'Habituel'], [50, 'Comme l’œil'], [fovReel(), 'Taille réelle'], [90, 'Grand angle']].map(([k, x]) => `<button class="puce" data-a="fov:${k}" aria-pressed="${(ui.fov || 0) === k}">${x}</button>`).join('')}</div><p style="margin-top:10px">« Comme l’œil » couvre ce que l’on regarde vraiment, environ 50°. « Taille réelle » fait de l’écran une fenêtre tenue à 40 cm : les astres y ont la taille qu’ils auraient dans le ciel.</p><h3>Photo</h3><p>${PHOTO ? 'Une image de qualité d’impression, à 300 dpi, sans bouton, sans nom et sans ligne d’orbite. Elle garde les proportions de votre écran. Le bouton appareil photo est aussi là quand les menus sont cachés.' : 'Cache les menus pour profiter de la vue. Les photos en haute qualité se prennent dans l’application.'}</p>${PHOTO ? `<div class="puces">${Object.entries(PAPIER).map(([k, x]) => `<button class="puce" data-a="pap:${k}" aria-pressed="${(ui.pap || 'a3') === k}">${x[1]}</button>`).join('')}</div>` : ''}${puces([...(PHOTO ? [['cliche', 'Prendre une photo']] : []), ['nu', 'Cacher les menus']])}`],
     mondes: ['Planètes et astres', () => 'Nuages, brumes, orages, anneaux, astéroïdes', () => `<h3>Les mondes</h3>${op('nuv', 'Nuages', ui.nuv)}${op('bru', 'Brumes et poussière', ui.bru !== false)}${op('atm', 'Atmosphère', ui.atm)}${op('ann', 'Anneaux', ui.ann)}${op('aur', 'Aurores', ui.aur)}${op('ora', 'Orages et éclairs', ui.ora)}${ui.ora ? `<div class="puces">${[['.08', 'Rares'], ['.25', 'Normaux'], ['1', 'Nombreux']].map(([k, x]) => `<button class="puce" data-a="orq:${k}" aria-pressed="${(ui.orq || '.25') === k}">${x}</button>`).join('')}</div>` : ''}<h3>Les petits astres</h3>${op('ast', 'Astéroïdes', ui.ast)}${ui.ast ? `<div class="jauges"><label for="amin">Taille minimum : <b id="aminv">${metres(ui.amin)}</b></label><input id="amin" type="range" min="1" max="6" step=".02" value="${Math.log10(ui.amin)}"><label for="amax">Taille maximum : <b id="amaxv">${ui.amax >= AMAX ? 'aucune limite' : metres(ui.amax)}</b></label><input id="amax" type="range" min="1" max="6" step=".02" value="${Math.log10(ui.amax)}"><p id="acombien">${combienA()}</p></div>` : ''}${op('com', 'Comètes', ui.com)}`],
@@ -16120,7 +16302,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '11.5 du 1er janvier 2027';
+  const VERSION = '11.6 du 1er janvier 2027';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
@@ -16360,9 +16542,9 @@ const Video = (() => {
   // Le bouton retour de l'appli Android : ferme ce qui est ouvert, et rend false quand il n'y a plus rien à fermer
   window.__retour = () => { if (!pret) return false; if (!$('tirage').hidden) finTirage(); else if (film) coupez(); else if (!$('montage').hidden) fermeM(); else if (ph) fermePh(); else if (volet.ouvert) volet.met(false); else if (!$('rech').hidden) fermeRech(); else if (document.body.classList.contains('nu')) document.body.classList.remove('nu'); else if (document.body.classList.contains('descendu')) document.body.classList.remove('descendu'); else if (!$('horloge').hidden) $('horloge').hidden = true; else if (!$('expo').hidden) { $('expo').hidden = true; lumDit(); } else if (pan === 'options' && tiroir) tiroir = null; else if (pan) pan = null; else if (jum.but > 1) grossit(1); else if (mode === 'vol') vol(false); else if (sel) sel = null; else return false; peins(); return true; };
   // Quatre niveaux : 0 rapide, 1 moyenne, 2 belle, 3 ultra (nuages en volume, sol et ciel plus fins, plus de points)
-  const niveauQ = () => cadre ? 3 : rejeu ? window.__leger ? 2 : 3 : ui.qual === 'auto' ? auto : +ui.qual; let cadre = false, fige = false, cran = 0, rideau = true; const CRANS = [1, .86, .74, .62];
+  const niveauQ = () => cadre ? 3 : rejeu ? window.__leger ? 2 : 3 : ui.qual === 'auto' ? auto : +ui.qual; let cadre = false, fige = false, cran = 0, rideau = true; const CRANS = [1, .93, .86, .8, .74, .68, .62];
   // En automatique, une machine à l'aise essaie le niveau ultra ; si l'image ralentit, on redescend et on s'en souvient
-  const PUISSANT = (navigator.deviceMemory || 8) >= 6 && (navigator.hardwareConcurrency || 8) >= 6; let calme = 0; function monte(dt) { if (ui.qual !== 'auto' || trip || cadre) { calme = 0; return; } if (auto === 2 && PUISSANT && !ui.sansUltra && !Textures.reste && !Sol.etat?.manque) { calme = lent < (ui.f30 ? .0345 : .0185) && cran === 0 ? calme + dt : 0; if (calme > 6) { auto = 3; calme = 0; qualite(); lent = rythme30(); } } else if (auto === 3 && lent > (ui.f30 ? .038 : .0245) && (ui.res === false || cran >= 2)) { auto = 2; ui.sansUltra = Date.now(); qualite(); lent = .016; garde(); } }
+  const PUISSANT = (navigator.deviceMemory || 8) >= 6 && (navigator.hardwareConcurrency || 8) >= 6; let calme = 0; function monte(dt) { if (ui.qual !== 'auto' || trip || cadre) { calme = 0; return; } if (auto === 2 && PUISSANT && !ui.sansUltra && !Textures.reste && !Sol.etat?.manque) { calme = lent < (ui.f30 ? .0345 : .0185) && cran === 0 ? calme + dt : 0; if (calme > 6) { auto = 3; calme = 0; qualite(); lent = rythme30(); } } else if (auto === 3 && lent > (ui.f30 ? .038 : .0245) && (ui.res === false || CRANS[cran] <= .74)) { auto = 2; ui.sansUltra = Date.now(); qualite(); lent = .016; garde(); } }
   function qualite() { if (fige) return; const d = devicePixelRatio || 1, q = niveauQ(); Rendu.taille(innerWidth, innerHeight, (q === 3 ? Math.min(d, 2.6) : q === 2 ? Math.min(d, 2) : q === 1 ? Math.min(d, 1.35) : Math.min(d, .95)) * (cadre || ui.res === false ? 1 : CRANS[cran]) * eco('fin')); } addEventListener('resize', () => pret && qualite());
   let efface = false; // le joueur a demandé de tout effacer : on ne réenregistre plus rien avant de redémarrer
   const etat = () => ({ ver: 2, ui: trip && ui.avant ? { ...ui, v: ui.avant[0], avant: null } : ui, carnet, id: trip ? trip.S0.id : sys.S.id, ref: trip ? trip.i0 : ref, off: trip ? trip.off0 : off, B, /* l'instant et la façon de regarder, pour reprendre exactement là */ t: trip && ui.avant ? ui.avant[1] : t, mode, z: trip ? 1 : jum.but, tete: trip ? null : [tete.a, tete.b], vue: trip ? null : resteVue(), nu: !trip && document.body.classList.contains('nu') }), garde = () => { if (rejeu || efface) return; try { localStorage.setItem(KEY, JSON.stringify(etat())); } catch { } };
@@ -16566,24 +16748,25 @@ const Video = (() => {
     if (rame > 6) { rame = -1; dit('Vos réglages sont trop lourds pour cet appareil. Options, Réinitialiser remet ceux de départ', 9); }
   }
   /* La finesse s'adapte : l'image est un peu moins fine quand ça force, puis on retente plus fin. Après un échec, on attend plus longtemps avant de réessayer */
-  function repart() { cran = 0; aise = peine = essai = 0; attente = 5; qualite(); lent = rythme30(); }
+  function repart() { Rendu.pret.ms = 0; cran = 0; aise = peine = essai = 0; attente = 5; qualite(); lent = rythme30(); }
   const rythme30 = () => ui.f30 ? .0333 : .0167; let aise = 0, peine = 0, attente = 5, essai = 0; function souple(dt) {
     if (ui.res === false || cadre || rejeu) { peine = aise = 0; return; } /* pendant que le sol arrive, on n'augmente jamais la finesse ; mais si l'image rame vraiment, on la baisse sans attendre */ const charge = Textures.reste || Sol.etat?.manque; if (charge && lent < (ui.f30 ? .038 : .0215)) { peine = aise = 0; return; } essai = Math.max(0, essai - dt); const va = c => { cran = c; qualite(); lent = rythme30(); peine = aise = 0; };
-    if (lent > (ui.f30 ? .0355 : .0192) && cran < CRANS.length - 1) { aise = 0; if ((peine += dt) > (charge ? .5 : .9)) { if (essai > 0) attente = Math.min(attente * (ui.f30 ? 4 : 2), ui.f30 ? 900 : 120); /* à 30, on cherche la régularité : après un échec, on attend bien plus avant de retenter */ va(lent > (ui.f30 ? .045 : .026) ? Math.min(cran + 2, CRANS.length - 1) : cran + 1); } }
-    else { peine = 0; if (cran > 0 && lent < (ui.f30 ? .0345 : .0175)) { if ((aise += dt) > attente) { essai = 4; va(cran - 1); } } else aise = 0; if (!essai && cran === 0) attente = Math.max(5, attente - dt * .1); }
+    if (lent > (ui.f30 ? .0355 : .0192) && cran < CRANS.length - 1) { aise = 0; if ((peine += dt) > (charge ? .5 : .9)) { if (essai > 0) attente = Math.min(attente * 2, 120); va(lent > (ui.f30 ? .045 : .026) ? Math.min(cran + 3, CRANS.length - 1) : cran + 1); } }
+    else { peine = 0; if (cran > 0 && lent < (ui.f30 ? .0345 : .0175)) { aise += dt; const ms = Rendu.pret.ms, but = ui.f30 ? 27 : 14;
+      if (ms && aise > 2) { /* on sait combien prend une image : on va tout droit au cran le plus fin qui tient, avec un peu de marge */ let c = cran; while (c > 0 && ms * (CRANS[c - 1] / CRANS[cran]) ** 2 < but) c--; if (c < cran && !(essai > 0) && aise > Math.min(attente, 20)) { essai = 4; Rendu.pret.ms = 0; va(c); } } else if (!ms && aise > attente) { essai = 4; va(cran - 1); } } else aise = 0; if (!essai && cran === 0) attente = Math.max(5, attente - dt * .1); }
   }
   /* L'essai de vitesse : on retire une chose à la fois pendant une demi-seconde, et on regarde ce qu'on y gagne. L'oeil et la finesse ne bougent pas pendant ce temps */
-  let epreuve = null; const ESSAIS = [['', ''], ['sol', 'Le sol'], ['air', 'L’air et les nuages, devant'], ['gaz', 'Toute l’atmosphère'], ['ombres', 'Les ombres du relief'], ['rais', 'L’ombre des montagnes dans l’air'], ['pierres', 'Les pierres'], ['matiere', 'Les textures HD'], ['reflets', 'Les reflets sur l’eau'], ['brumes', 'Les brumes et la poussière'], ['voisin', 'La lumière des géantes et des lunes'], ['ciel', 'Le ciel étoilé'], ['astres', 'Les autres mondes et leurs anneaux'], ['etoile', 'L’étoile et les éclats'], ['aurore', 'Les aurores'], ['brume', 'Comètes et poussières'], ['lueur', 'Lueurs et bords adoucis'], ['noms', 'Les noms et les orbites'], ['', '']];
+  let epreuve = null; const ESSAIS = [['', ''], ['sol', 'Le sol'], ['air', 'L’air et les nuages, devant'], ['gaz', 'Toute l’atmosphère'], ['ombres', 'Les ombres du relief'], ['rais', 'L’ombre des montagnes dans l’air'], ['pierres', 'Les pierres'], ['matiere', 'Les textures HD'], ['reflets', 'Les reflets sur l’eau'], ['brumes', 'Les brumes et la poussière'], ['nuages', 'Les nuages en volume'], ['hauts', 'dont ceux de haute altitude'], ['ombreN', 'L’ombre des nuages'], ['voisin', 'La lumière des géantes et des lunes'], ['ciel', 'Le ciel étoilé'], ['astres', 'Les autres mondes et leurs anneaux'], ['etoile', 'L’étoile et les éclats'], ['aurore', 'Les aurores'], ['brume', 'Comètes et poussières'], ['lueur', 'Lueurs et bords adoucis'], ['noms', 'Les noms et les orbites'], ['', '']];
   function mesureTout() {
-    if (epreuve || trip) return; pan = null; peins(); const e0 = C.expo[0], R = []; let k = -1, av = 0, D = [], P = 0, reste = 0; const noms = $('noms'); $('fps').hidden = false;
+    if (epreuve || trip) return; pan = null; peins(); const e0 = C.expo[0], R = []; R.calculs = Math.max(0, cpu - Rendu.pret.dessin); let k = -1, av = 0, D = [], P = 0, reste = 0; const noms = $('noms'); $('fps').hidden = false;
     epreuve = q => {
-      const d = av ? q - av : 16; av = q; if (k < 0 || reste <= 0) { if (k >= 0) { D.sort((a, b) => a - b); const m = D.slice(Math.floor(D.length * .1), Math.ceil(D.length * .9)); R.push({ k, t: m.reduce((a, b) => a + b, 0) / Math.max(1, m.length), p: P / Math.max(1, D.length) }); } Rendu.coupe.clear(); if (++k >= ESSAIS.length) { noms.style.visibility = ''; epreuve = null; prev = q; lent = .0167; return bilan(R); } if (ESSAIS[k][0]) Rendu.coupe.add(ESSAIS[k][0]); noms.style.visibility = ESSAIS[k][0] === 'noms' ? 'hidden' : ''; D = []; P = 0; reste = window.__still ? 60 : 900; $('fps').textContent = `Essai de vitesse : ${k + 1} sur ${ESSAIS.length}`; }
-      C.expo[0] = C.expo[1] = e0; const t0 = performance.now(); tic(.016); reste -= Math.min(d, 200); if (reste < (window.__still ? 50 : 600)) { D.push(d); P += performance.now() - t0; }
+      const d = av ? q - av : 16; av = q; if (k < 0 || reste <= 0) { if (k >= 0) { D.sort((a, b) => a - b); const m = D.slice(Math.floor(D.length * .1), Math.ceil(D.length * .9)); R.push({ k, t: m.reduce((a, b) => a + b, 0) / Math.max(1, m.length), p: P / Math.max(1, D.length) }); } Rendu.coupe.clear(); if (++k >= ESSAIS.length) { noms.style.visibility = ''; epreuve = null; prev = q; lent = .0167; return bilan(R); } if (ESSAIS[k][0]) Rendu.coupe.add(ESSAIS[k][0]); noms.style.visibility = ESSAIS[k][0] === 'noms' ? 'hidden' : ''; D = []; P = 0; reste = window.__still ? 60 : 1100; $('fps').textContent = `Essai de vitesse : ${k + 1} sur ${ESSAIS.length}`; }
+      C.expo[0] = C.expo[1] = e0; /* l'écran impose son rythme : une image seule ne descend jamais sous 16,7 ms. On en peint donc quatre d'un coup, et l'on divise */ const t0 = performance.now(); for (let z = 0; z < 4; z++) tic(.004); reste -= Math.min(d, 400); if (reste < (window.__still ? 50 : 750)) { D.push(d / 4); P += performance.now() - t0; }
     };
   }
   function bilan(R) {
     const f = x => x.toFixed(1).replace('.', ','), n = R.length - 1, base = (R[0].t + R[n].t) / 2, L = R.slice(1, n).map(r => ({ nom: ESSAIS[r.k][1], g: base - r.t, non: Rendu.LEGER.sans.has(ESSAIS[r.k][0]) })).sort((a, b) => b.g - a.g), [w, h] = Rendu.points; let e = $('bilan'); if (!e) { e = document.createElement('div'); e.id = 'bilan'; e.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,430px);max-height:88vh;overflow:auto;background:#0d1119f5;border:1px solid #ffffff26;border-radius:16px;padding:16px 18px;z-index:60;font-size:15px;line-height:1.5'; document.body.append(e); }
-    e.innerHTML = `<b>Une image : ${f(base)} ms</b> (${Math.round(1000 / base)} par seconde)<br>Processeur : ${f((R[0].p + R[n].p) / 2)} ms${Sol.coeurs ? ` + ${Sol.coeurs} cœurs` : ''}<br>${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]}, ${w} × ${h} points${Sol.etat ? `, ${Sol.etat.vus || 0} morceaux de sol` : ''}<div style="margin:10px 0">Ce que coûte chaque chose :</div>${L.map(l => `<div style="display:flex;justify-content:space-between;gap:12px"><span>${l.nom}</span><b>${l.non ? 'déjà retiré' : l.g < .3 ? 'presque rien' : f(l.g) + ' ms'}</b></div>`).join('')}<div class="puces" style="margin-top:14px"><button class="puce">Fermer</button><button class="puce">Alléger l’image</button></div>`; e.hidden = false; const [b0, b1] = e.querySelectorAll('button'); b0.onclick = () => { e.hidden = true; }; b1.onclick = () => { e.hidden = true; pan = 'options'; tiroir = 'alleger'; peins(); };
+    e.innerHTML = `<b>Une image : ${f(base)} ms</b> (${Math.round(1000 / base)} par seconde)<br>Dont calculs : ${f(R.calculs)} ms. Le reste, c’est la carte graphique.<br>${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]}, ${w} × ${h} points${Sol.etat ? `, ${Sol.etat.vus || 0} morceaux de sol` : ''}<div style="margin:10px 0">Ce que coûte chaque chose :</div>${L.map(l => `<div style="display:flex;justify-content:space-between;gap:12px"><span>${l.nom}</span><b>${l.non ? 'déjà retiré' : l.g < .7 ? 'presque rien' : f(l.g) + ' ms'}</b></div>`).join('')}<div class="puces" style="margin-top:14px"><button class="puce">Fermer</button><button class="puce">Alléger l’image</button></div>`; e.hidden = false; const [b0, b1] = e.querySelectorAll('button'); b0.onclick = () => { e.hidden = true; }; b1.onclick = () => { e.hidden = true; pan = 'options'; tiroir = 'alleger'; peins(); };
   }
   /* ---------- Le mode debug : d'où vient la lumière d'un point, et ce que fait la machine ----------
      dbgP : le point touché, attaché à son monde (axes du corps) ou à la grille des blocs d'un anneau ; dbgL : ce qui l'éclaire, recalculé quatre fois par seconde */
@@ -16641,13 +16824,13 @@ const Video = (() => {
       L = `<p>${dbgP.bl ? `Un bloc des anneaux ${esc(deA(q))}` : dbgP.an ? `Les anneaux ${esc(deA(q))}` : esc(q.nom)}</p>${s(rgbD(sys.co || [1, 1, 1]), sys.S.nom, S0.k > 0 ? wD(dbgL.E0 * S0.k) : 'aucune lumière directe', qui || `Rien ne l’arrête. Hauteur : ${nf(dbgL.H, 0)}°`, g.length > 0)}${dbgL.R.map(x => s(rgbD(x.c), x.an ? x.nom : `Reflet ${deA(sys.B[x.i])}`, wD(dbgL.E0 * x.k), `${pcD(x.k)} de la lumière directe`)).join('')}${dbgL.air ? s('#8fb8ff', 'Ciel', dbgL.H > -12 && !(S0.L[0] && !S0.L[0].nuit && S0.L[0].nom !== 'le relief' && S0.k < .02) ? 'lumière diffuse' : 'presque noir', 'La lumière que l’air renvoie de partout, sans rayon') : ''}${S0.k < .02 && dbgL.R.length && !(ui.expo !== 'tout') ? '<p>La nuit, le jeu éclaircit ces reflets pour qu’on les voie.</p>' : ''}`;
     } else L = '<p>Touchez un astre, le sol ou un bloc des anneaux pour voir d’où vient sa lumière.</p>';
     const v = b && b.rep ? dansSol(b, norm(off)) : null, m = [['voisin', 'Reflets'], ['ombres', 'Ombres'], ['rais', 'Ombre dans l’air'], ['blocs', 'Blocs'], ['pierres', 'Pierres'], ['objectif', 'Objectif']];
-    const h = `<div class="t"><h2>Debug</h2><button data-a="dbgx" aria-label="Éteindre le mode debug">×</button></div><div class="o">${[['lumiere', 'Lumière'], ['machine', 'Machine'], ['vaisseau', 'Vaisseau'], ['effets', 'Effets']].map(([k, x]) => `<button data-a="dbgo:${k}" aria-pressed="${dbgT === k}">${x}</button>`).join('')}</div>${dbgT === 'lumiere' ? L : dbgT === 'machine' ? `${l('Images par seconde', `${nf(1 / Math.max(lent, 1e-3), 0)}`)}${l('Une image', `${nf(1000 * dbgD.reduce((x, y) => x + y, 0) / dbgD.length, 0)} ms, au pire ${nf(1000 * pire, 0)}`)}${l('Processeur', `${nf(cpu, 1)} ms`)}${Rendu.gpu ? l('Carte graphique', `${nf(Rendu.gpu, 1)} ms`) : ''}${l('Finesse', `${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]} ${nf(100 * eco('fin') * (ui.res === false ? 1 : CRANS[cran]), 0)} %`)}${l('Image calculée', `${pw} × ${phh}`)}${l('En préparation', [Textures.reste ? `${Textures.reste} texture${Textures.reste > 1 ? 's' : ''}` : '', E && E.manque ? `${E.manque} morceaux de sol` : ''].filter(Boolean).join(', ') || 'rien')}` : dbgT === 'vaisseau' ? `${l('Près de', esc(b ? b.nom : sys.S.nom))}${l(b ? 'Altitude moyenne' : 'Distance', dist(Math.max(0, len(off) - rayon(ref))))}${v ? l('Lat., long.', `${nf(Math.asin(clamp(v[1], -1, 1)) * 57.2958, 2)}°, ${nf(Math.atan2(v[2], v[0]) * 57.2958, 2)}°`) : ''}${l('Déplacement', esc($('ou').textContent))}${l('Temps', ui.pause ? 'en pause' : `${ui.arr ? '−' : ''}× ${nf(ui.v, ui.v < 10 ? 1 : 0)}`)}${l('Exposition', `${nf(C.expo[0], 1)} EV`)}` : `<p>Touchez un effet pour le couper, et voir ce qu’il change.</p><div class="c">${m.map(([k, x]) => `<button data-a="dbgc:${k}" aria-pressed="${!dbgOff.has(k)}">${x}</button>`).join('')}</div>`}`;
+    const h = `<div class="t"><h2>Debug</h2><button data-a="dbgx" aria-label="Éteindre le mode debug">×</button></div><div class="o">${[['lumiere', 'Lumière'], ['machine', 'Machine'], ['vaisseau', 'Vaisseau'], ['effets', 'Effets']].map(([k, x]) => `<button data-a="dbgo:${k}" aria-pressed="${dbgT === k}">${x}</button>`).join('')}</div>${dbgT === 'lumiere' ? L : dbgT === 'machine' ? `${l('Images par seconde', `${nf(1 / Math.max(lent, 1e-3), 0)}`)}${l('Une image', `${nf(1000 * dbgD.reduce((x, y) => x + y, 0) / dbgD.length, 0)} ms, au pire ${nf(1000 * pire, 0)}`)}${l('Calculs', `${nf(Math.max(0, cpu - Rendu.pret.dessin), 1)} ms`)}${l('Une image prête en', Rendu.pret.ms ? `${nf(Rendu.pret.ms, 0)} ms` : null)}${Rendu.gpu ? l('Carte graphique', `${nf(Rendu.gpu, 1)} ms`) : ''}${l('Finesse', `${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]} ${nf(100 * eco('fin') * (ui.res === false ? 1 : CRANS[cran]), 0)} %`)}${l('Image calculée', `${pw} × ${phh}`)}${l('En préparation', [Textures.reste ? `${Textures.reste} texture${Textures.reste > 1 ? 's' : ''}` : '', E && E.manque ? `${E.manque} morceaux de sol` : ''].filter(Boolean).join(', ') || 'rien')}` : dbgT === 'vaisseau' ? `${l('Près de', esc(b ? b.nom : sys.S.nom))}${l(b ? 'Altitude moyenne' : 'Distance', dist(Math.max(0, len(off) - rayon(ref))))}${v ? l('Lat., long.', `${nf(Math.asin(clamp(v[1], -1, 1)) * 57.2958, 2)}°, ${nf(Math.atan2(v[2], v[0]) * 57.2958, 2)}°`) : ''}${l('Déplacement', esc($('ou').textContent))}${l('Temps', ui.pause ? 'en pause' : `${ui.arr ? '−' : ''}× ${nf(ui.v, ui.v < 10 ? 1 : 0)}`)}${l('Exposition', `${nf(C.expo[0], 1)} EV`)}` : `<p>Touchez un effet pour le couper, et voir ce qu’il change.</p><div class="c">${m.map(([k, x]) => `<button data-a="dbgc:${k}" aria-pressed="${!dbgOff.has(k)}">${x}</button>`).join('')}</div>`}`;
     if (h !== dbgS) { const e = $('dbgt'), y = e.scrollTop; dbgS = h; e.innerHTML = h; e.scrollTop = y; }
   }
   /* Le compteur : images par seconde, temps du processeur et de la carte graphique, finesse de l'image */
-  let cpu = 0, vuC = 0; function compteur(dt) { const e = $('fps'); if (e.hidden === !!ui.fps) e.hidden = !ui.fps; if (!ui.fps || (vuC += dt) < .4) return; vuC = 0; const f = (x, d = 0) => x.toFixed(d).replace('.', ','); e.textContent = `${f(1 / lent)} images/s · processeur ${f(cpu, 1)} ms${Sol.coeurs ? ` + ${Sol.coeurs} cœur${Sol.coeurs > 1 ? 's' : ''}` : ''}${Rendu.gpu ? ` · carte graphique ${f(Rendu.gpu, 1)} ms` : ''} · ${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]} ${f(100 * eco('fin') * (ui.res === false ? 1 : CRANS[cran]))} %`; }
+  let cpu = 0, vuC = 0; function compteur(dt) { const e = $('fps'); if (e.hidden === !!ui.fps) e.hidden = !ui.fps; if (!ui.fps || (vuC += dt) < .4) return; vuC = 0; const f = (x, d = 0) => x.toFixed(d).replace('.', ','); e.textContent = `${f(1 / lent)} images/s · calculs ${f(Math.max(0, cpu - Rendu.pret.dessin), 1)} ms${Rendu.pret.ms ? ` · une image prête en ${f(Rendu.pret.ms)} ms` : ''}${Rendu.gpu ? ` · carte graphique ${f(Rendu.gpu, 1)} ms` : ''} · ${['Rapide', 'Moyenne', 'Belle', 'Ultra'][niveauQ()]} ${f(100 * eco('fin') * (ui.res === false ? 1 : CRANS[cran]))} %`; }
   /* « 30 images/s stables » : on ne dessine que toutes les 33 ms, pile en rythme, au lieu d'aller le plus vite possible par à-coups */
-  function boucle(q) { requestAnimationFrame(boucle); if (ui.f30 && !epreuve && !cadre && q > prev && q - prev < 30.5) return; const dt = Math.min(.1, (q - prev) / 1000 || .016); prev = q; if (window.__still || document.hidden || fige) return; if (epreuve) return epreuve(q); Textures.rythme(dt); lent = lent * .95 + dt * .05; if (n < 60 || Textures.reste || Sol.etat?.manque) lent = Math.min(lent, ui.f30 ? .042 : .030); if (!cadre && ui.qual === 'auto' && lent > (ui.f30 ? .0395 : .037) && auto > 0 && (ui.res === false || cran === CRANS.length - 1)) { auto--; qualite(); lent = rythme30(); } souple(dt); lourd(dt); monte(dt); const t0 = performance.now(); tic(dt); cpu = cpu * .9 + (performance.now() - t0) * .1; compteur(dt); }
+  function boucle(q) { requestAnimationFrame(boucle); if (ui.f30 && !epreuve && !cadre && q > prev && q - prev < 30.5) return; const dt = Math.min(.1, (q - prev) / 1000 || .016); prev = q; if (window.__still || document.hidden || fige) return; if (epreuve) return epreuve(q); Textures.rythme(dt); lent = lent * .95 + dt * .05; if (n < 60 || Textures.reste || Sol.etat?.manque) lent = Math.min(lent, ui.f30 ? .042 : .030); if (!cadre && ui.qual === 'auto' && lent > (ui.f30 ? .0395 : .037) && auto > 0 && (ui.res === false || cran === CRANS.length - 1)) { auto--; qualite(); lent = rythme30(); } souple(dt); lourd(dt); monte(dt); const t0 = performance.now(); tic(dt); cpu = cpu * .9 + (performance.now() - t0) * .1; if (!cadre) Rendu.chronometre(t0); compteur(dt); }
   // En descendant, on vise une terre éclairée et un peu de relief plutôt que la pleine mer ou la nuit
   let but = null; const choisiSol = x => { but = x; }; function pose(dt) {
     if (!foule(ref)) return; const b = sys.B[ref], d = norm(off), sol = norm(mul(corps(ref), -1)); if (!but) { let m = 9; const X = norm(croix(d, B.r)), Y = croix(d, X); for (let i = 0; i < 420; i++) { const a = 1.25 * Math.sqrt(i / 420), t = i * 2.39996, q = add(mul(d, Math.cos(a)), add(mul(X, Math.cos(t)), Y, Math.sin(t)), Math.sin(a)), v = dansSol(b, q), h = Sol.sol(v, 4), s = dot(q, sol), n = a + (b.type === 2 || b.type === 3 ? h <= .02 || Sol.mouille ? 1.2 : -.25 * Math.min(1, h / 2.5) : 0) + 2 * Math.max(0, .30 - s) + .5 * Math.max(0, s - .75); if (n < m) { m = n; but = v; } } }
