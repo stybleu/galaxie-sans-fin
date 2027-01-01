@@ -4,7 +4,7 @@
 
 ## ▶ [Jouer maintenant](https://stybleu.github.io/galaxie-sans-fin/)
 
-Gratuit, dans le navigateur, sans compte. Version 11.1.
+Gratuit, dans le navigateur, sans compte. Version 11.2.
 
 [![Lever de soleil sur des crêtes enneigées, sur Terre](photos/cretes-au-lever.webp)](photos/cretes-au-lever-a3.webp)
 
