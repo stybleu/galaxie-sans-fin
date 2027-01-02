@@ -1363,7 +1363,6 @@ void main() {
     float sl = length(g);
     g /= 1.0 + 0.45 * sl;
     vec3 n = normalize(d - t * g.x - b * g.y);
-    float la = abs(d.y);
     c = mix(c1, c2, smoothstep(-0.35, 0.4, r.w));
     c = mix(c, c3, smoothstep(0.05, 0.45, fbm(d * 2.4 - s, 6)) * 0.45);
     c = mix(c, c0, r.y * 0.85);
@@ -1739,12 +1738,12 @@ float paysages_ou_lave(float a, float b, float c, float g, float h, float i) {
 }
 
 vec4 pays_ou(vec3 d, vec4 pay, vec3 gr, float type, float dur, float sec) {
-    int q = int(pay.y + 0.5);
-    vec3 g = gr * 17.0 + 40.0;
     vec4 w = vec4(0.0);
     if (sec <= 0.0) {
         return w;
     }
+    int q = int(pay.y + 0.5);
+    vec3 g = gr * 17.0 + 40.0;
     if ((q & 1) != 0) {
         w.x = paysages_ou_canyon(d.x, d.y, d.z, g.x, g.y, g.z) * sec;
     }
@@ -2159,7 +2158,6 @@ void main() {
     float base = 0.0;
     float mt = 0.0;
     if (mod == 3.0) {
-        vec2 uv = vec2(atan(-d.z, d.x) / (2.0 * 3.14159265) + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
         vec3 D = d + bruit_vecteur(d * 14.0, 4) * 0.012;
         if (px < 0.0018) {
             D += bruit_vecteur(d * 75.0 + 3.0, 5) * 0.0062 * smoothstep(0.0018, 0.0009, px);
@@ -2323,12 +2321,12 @@ float paysages_ou_lave(float a, float b, float c, float g, float h, float i) {
 }
 
 vec4 pays_ou(vec3 d, vec4 pay, vec3 gr, float type, float dur, float sec) {
-    int q = int(pay.y + 0.5);
-    vec3 g = gr * 17.0 + 40.0;
     vec4 w = vec4(0.0);
     if (sec <= 0.0) {
         return w;
     }
+    int q = int(pay.y + 0.5);
+    vec3 g = gr * 17.0 + 40.0;
     if ((q & 1) != 0) {
         w.x = paysages_ou_canyon(d.x, d.y, d.z, g.x, g.y, g.z) * sec;
     }
@@ -2767,12 +2765,12 @@ float paysages_ou_lave(float a, float b, float c, float g, float h, float i) {
 }
 
 vec4 pays_ou(vec3 d, vec4 pay, vec3 gr, float type, float dur, float sec) {
-    int q = int(pay.y + 0.5);
-    vec3 g = gr * 17.0 + 40.0;
     vec4 w = vec4(0.0);
     if (sec <= 0.0) {
         return w;
     }
+    int q = int(pay.y + 0.5);
+    vec3 g = gr * 17.0 + 40.0;
     if ((q & 1) != 0) {
         w.x = paysages_ou_canyon(d.x, d.y, d.z, g.x, g.y, g.z) * sec;
     }
@@ -3425,12 +3423,12 @@ float paysages_ou_lave(float a, float b, float c, float g, float h, float i) {
 }
 
 vec4 pays_ou(vec3 d, vec4 pay, vec3 gr, float type, float dur, float sec) {
-    int q = int(pay.y + 0.5);
-    vec3 g = gr * 17.0 + 40.0;
     vec4 w = vec4(0.0);
     if (sec <= 0.0) {
         return w;
     }
+    int q = int(pay.y + 0.5);
+    vec3 g = gr * 17.0 + 40.0;
     if ((q & 1) != 0) {
         w.x = paysages_ou_canyon(d.x, d.y, d.z, g.x, g.y, g.z) * sec;
     }
@@ -3678,7 +3676,6 @@ void main() {
     float sl = length(g);
     g /= 1.0 + 0.45 * sl;
     vec3 n = normalize(d - t * g.x - b * g.y);
-    float la = abs(d.y);
     c = mix(c1, c2, smoothstep(-0.35, 0.4, r.z));
     c = mix(c, c3, smoothstep(0.05, 0.4, fbm(d * 3.3 + s, 6)) * 0.4);
     c = mix(c, c0, clamp(r.y, 0.0, 1.0) * 0.75);
@@ -4458,7 +4455,6 @@ void main() {
     vec3 d = normalize(dl);
     vec3 s = gr * 17.0;
     vec4 r = haut(d, R, RL, M, sous);
-    float h = r.x;
     vec3 t = normalize(abs(d.y) < 0.99 ? cross(vec3(0.0, 1.0, 0.0), d) : vec3(1.0, 0.0, 0.0));
     vec3 b = cross(d, t);
     float e = px * 1.3;
@@ -5932,10 +5928,10 @@ vec3 galaxies_lointaines(vec3 d) {
             if (r2.z > 0.30) {
                 continue;
             }
-            vec3 C = normalize((j + r) / f);
             if (abs(length((j + r) / f) - 1.0) > 0.5 / f) {
                 continue;
             }
+            vec3 C = normalize((j + r) / f);
             vec3 D = d - C;
             vec3 a = normalize(cross(C, r2 - 0.5));
             float ta = mix(0.0038, 0.0085, k == 0) * (0.5 + r2.x);
@@ -6096,10 +6092,10 @@ vec3 galaxies_lointaines(vec3 d) {
             if (r2.z > 0.30) {
                 continue;
             }
-            vec3 C = normalize((j + r) / f);
             if (abs(length((j + r) / f) - 1.0) > 0.5 / f) {
                 continue;
             }
+            vec3 C = normalize((j + r) / f);
             vec3 D = d - C;
             vec3 a = normalize(cross(C, r2 - 0.5));
             float ta = mix(0.0038, 0.0085, k == 0) * (0.5 + r2.x);
@@ -6516,11 +6512,11 @@ vec2 arches(vec3 O, vec3 d, float sol, float px, float gra, float act, float gro
                 continue;
             }
             vec3 R = (P - Q) / s;
-            float u = dot(R, B);
             float v = dot(R, W);
             if (v <= 0.0) {
                 continue;
             }
+            float u = dot(R, B);
             float r2 = u * u + v * v;
             float L = r2 * sqrt(r2) / (v * v) / gon;
             float ta = atan(v, u);
@@ -7624,7 +7620,6 @@ void main() {
         if (type < 0.5 || type == 4.0 && !atm || type == 5.0 && !atm) {
             float clair_calc_1 = max(ndl, 0.0);
             float r = clair_calc_1 / (clair_calc_1 + ndv + 0.02);
-            float al2 = dot(d, -L);
             r = mix(r * 2.0, max(ndl, 0.0) * 1.7, smoothstep(0.004, 0.0006, fw) * 0.65);
             col = al * Li * r * jour * (0.62 + 0.38 * pow(max(0.0, -dot(-d, -L)) * 0.5 + 0.5, 2.0)) * 1.05;
         } else if (type > 5.5) {
@@ -8369,13 +8364,11 @@ void main() {
         }
         ts = -1.0;
     }
-    float su = 0.0;
     vec3 nappe = vec3(0.0);
     float no = 0.0;
     float op = 0.0;
     float e = dot(-C, l);
     float om = e < 0.0 ? smoothstep(0.985, 1.012, length(-C - l * e)) : 1.0;
-    float gl = max(abs(dy), 0.02);
     if (ts > 0.0 && ts * pres < R) {
         vec2 Q = -C.xz + d.xz * ts / R;
         float u = (length(Q) - an.x) / (an.y - an.x);
@@ -8630,8 +8623,6 @@ void main() {
         float bord = pow(1.0 - min(abs(dot(nb, vb)), 1.0), 1.8) * smoothstep(-0.25, 0.35, dot(nb, lb)) * min(vers_avant(ph), 24.0) * 0.70 * smoothstep(1.0, 8.0, gros);
         bl = te * cs * 1.75 * ((nl * 1.25 + bord) * oc * jour * om + clp + 0.012 * om) + cs * re2 * oc * jour * om * nl + te * amb * 0.8;
     }
-    vec3 col = vec3(0.0);
-    float a = 0.0;
     if (sv) {
         float oc = 1.0;
         float s2 = 1.6;
@@ -8649,6 +8640,8 @@ void main() {
         couleur = vec4(bl * hb, hb + (1.0 - hb) * (1.0 - oc) * 0.85);
         return;
     }
+    vec3 col = vec3(0.0);
+    float a = 0.0;
     if (ts > 0.0 && ts < pr) {
         col = nappe * no + bl * ha * (1.0 - no);
     } else {
@@ -8788,11 +8781,11 @@ vec4 trainee(float q, float x, float y, float R, float w, float A, float ym, flo
     float pl = 1.0 / (1.0 - 0.90 * smoothstep(0.50, 0.95, u));
     float bo = max(R * 0.55 - a, 0.0) + max(a - w * 1.25, 0.0);
     float hy = (y - yc) * pl;
-    float r = sqrt(dx * dx + hy * hy);
     float di = max(abs(dx) - ra * 1.75, (abs(y - yc) - ra * 1.75 / pl) / min(1.0, vy + 0.30)) + bo;
     if (di > 0.0) {
         return vec4(0.0, di, ra, pl);
     }
+    float r = sqrt(dx * dx + hy * hy);
     float X = dx / ra;
     float Y = hy / ra;
     float s = 0.55 + lo / R * 1.047 * log(2.6 / (2.6 - 1.6 * u)) + fl;
@@ -9334,14 +9327,14 @@ void main() {
     float iz = 1.0 / mix(1e-5, d.z, abs(d.z) > 1e-5);
     float z0 = (-ha - o.z) * iz;
     float z1 = (ha - o.z) * iz;
-    float t0 = max(min(z0, z1), 0.0);
-    float t1 = max(z0, z1);
     float q = dot(-o, d);
     float b2 = dot(o, o) - q * q;
     float Rm = 1.30;
     if (b2 > Rm * Rm) {
         discard;
     }
+    float t0 = max(min(z0, z1), 0.0);
+    float t1 = max(z0, z1);
     float k = sqrt(Rm * Rm - b2);
     t0 = max(t0, q - k);
     t1 = min(t1, q + k);
@@ -9446,7 +9439,6 @@ void main() {
             float ey = p.z / hd;
             float bord = 1.25 * smoothstep(5.0, 15.0, rr);
             float haut = 0.74 - ey * ey * 0.62;
-            vec2 gc = p.xy - ci;
             float bl = m.x / (0.10 * r + 0.016);
             float bras = exp(-bl * bl) * smoothstep(1.25, 0.85, r / rd) + 0.30 * exp(-bl * bl * 0.22);
             bord -= 0.55 * exp(-bl * bl * 0.6) * smoothstep(1.3, 0.9, r / rd);
@@ -10723,6 +10715,9 @@ void main() {
     float el = 2.0;
     for (int i = 0; i < 9; i++) {
         float r = el / (fw * eco.x);
+        if (r < 1.2) {
+            break;
+        }
         mediump float k = smoothstep(mix(1.2, 2.4, type > 4.5), mix(6.0, 11.0, type > 4.5), r) * (1.0 - smoothstep(280.0, 800.0, r)) * vis;
         if (k > 0.0) {
             mediump vec4 x = lit_bruit(q * f + float(i) * 0.31, br);
@@ -11305,11 +11300,11 @@ vec4 nuages_bas(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin, 
     float q = dot(c, d);
     float h0 = hc * 0.30;
     float h1 = hc * 1.30;
-    float z0 = q * q + (h0 - ht) * (2.0 + h0 + ht);
     float z1 = q * q + (h1 - ht) * (2.0 + h1 + ht);
     if (z1 <= 0.0) {
         return vec4(0.0);
     }
+    float z0 = q * q + (h0 - ht) * (2.0 + h0 + ht);
     float a = 0.0;
     float b = q + sqrt(z1);
     if (ht < h0) {
@@ -11444,11 +11439,11 @@ vec4 nuages_hauts(vec3 d, vec3 c, vec3 L, mat3 rn, float hc, float ht, float fin
     float q = dot(c, d);
     float h0 = hc * 1.25;
     float h1 = hc * 2.55;
-    float z0 = q * q + (h0 - ht) * (2.0 + h0 + ht);
     float z1 = q * q + (h1 - ht) * (2.0 + h1 + ht);
     if (z1 <= 0.0) {
         return vec4(0.0);
     }
+    float z0 = q * q + (h0 - ht) * (2.0 + h0 + ht);
     float a = 0.0;
     float b = q + sqrt(z1);
     if (ht < h0) {
@@ -11634,12 +11629,12 @@ float paquets(vec3 Q, float v, float m, float fin, sampler3D br) {
 }
 
 void main() {
-    vec3 d = normalize(w);
     vec4 S = textureLod(sol, gl_FragCoord.xy * pas, 0.0);
     if (S.a <= 0.0) {
         couleur = vec4(1.0, 0.0, 0.0, 1.0);
         return;
     }
+    vec3 d = normalize(w);
     vec3 P = d * (S.a / R) - c;
     float r = length(P);
     float l = dot(P, L) / r;
@@ -13037,13 +13032,13 @@ vec3 clair_lune(vec3 N, vec3 ici, vec3 lueur) {
 void main() {
     vec3 d = normalize(w);
     float q = dot(c, d);
-    vec4 S = textureLod(sol, gl_FragCoord.xy * pas, 0.0);
     float hm = (bs.x + bs.y) / R;
     float z1 = q * q + (hm - ht) * (2.0 + hm + ht);
     if (z1 <= 0.0) {
         couleur = vec4(0.0);
         return;
     }
+    vec4 S = textureLod(sol, gl_FragCoord.xy * pas, 0.0);
     float s0 = 0.0;
     if (ht > hm) {
         if (q <= 0.0) {
@@ -13446,11 +13441,11 @@ vec2 bras_gaz(vec3 P, mat3 m, float p, float ex, float v0, float dv, float la, v
     float ph = atan(l.y, l.x);
     float un = 1.0 + ex * cos(ph);
     float pe = ex * sin(ph) / un;
-    float x = (ra - p / un) / sqrt(1.0 + pe * pe);
     float u = fract((ph - v0) / 6.2831853) * 6.2831853 / dv;
     if (u > 1.0) {
         return vec2(0.0);
     }
+    float x = (ra - p / un) / sqrt(1.0 + pe * pe);
     float lar = la * (0.35 + 1.9 * ra);
     float r2 = (x * x + l.z * l.z) / (lar * lar);
     if (r2 > 7.0) {
@@ -13484,13 +13479,13 @@ void main() {
     float T = 1.0;
     for (int i = 0; i < N; i++) {
         vec3 P = d * (s0 + ds * (float(i) + j)) - c;
+        if (T < 0.02) {
+            break;
+        }
         float r = length(P);
         vec4 n1 = textureLod(br, P * 0.35 + gr, 0.0);
         float k = 0.0;
         vec3 lu = vec3(0.0);
-        if (T < 0.02) {
-            break;
-        }
         if (sorte < 8.5) {
             vec4 n2 = textureLod(br, P * 1.7 + gr, 0.0);
             vec4 g = n1 * 0.5 + n2 * 0.7;
@@ -16433,7 +16428,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '11.8 du 2 janvier 2027';
+  const VERSION = '11.9 du 2 janvier 2027';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
