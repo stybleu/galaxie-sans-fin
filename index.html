@@ -1034,7 +1034,7 @@ vec2 crateres(vec3 p, float f, float dens, float sm, vec3 gr) {
                 float b = d < 1.0 ? (d * d - 1.0) * 0.9 : 0.0;
                 b = max(b, -0.62 - 0.1 * k.z);
                 float pic = k.y > 0.62 ? 0.30 * exp(-d * d * 26.0) : 0.0;
-                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * (d < 1.0 ? 26.0 : 9.0));
+                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * mix(9.0, 26.0, d < 1.0));
                 h += (b + pic + bord) * R * (1.0 - sm * 0.55) * smoothstep(2.6, 1.2, d);
                 if (jeune > 0.0) {
                     vec3 w = normalize(cross(C, vec3(0.3, 0.9, 0.2)));
@@ -1127,7 +1127,7 @@ void main() {
         k = crateres(d, 2.2, 0.45, 0.4, gr);
         z += k.x * net * 0.8;
     }
-    k = crateres(d, 4.6, mod == 4.0 ? 0.34 : 0.5, 0.2, gr);
+    k = crateres(d, 4.6, mix(0.5, 0.34, mod == 4.0), 0.2, gr);
     z += k.x * net;
     e += k.y;
     k = crateres(d, 9.3, 0.66, 0.0, gr);
@@ -1320,7 +1320,7 @@ float plis(float x) {
 vec2 chaines(vec3 d, vec3 s, vec3 w) {
     float f = fbm(d * 1.30 + s * 1.9 + w * 0.50, 5) + fbm(d * 11.0 + s, 4) * 0.022;
     float actif = smoothstep(-0.16, 0.16, bruit(d * 2.1 - s * 1.3));
-    float L = f > 0.0 ? 0.085 : 0.042;
+    float L = mix(0.042, 0.085, f > 0.0);
     float z = exp(-f * f / (L * L)) * actif;
     float col = 0.72 + 0.28 * smoothstep(-0.35, 0.25, bruit(d * 13.0 + s * 2.0));
     float arete = cretes(d * 13.0 + s + w * 0.6, 8);
@@ -1359,7 +1359,7 @@ vec2 crateres(vec3 p, float f, float dens, float sm, vec3 gr) {
                 float b = d < 1.0 ? (d * d - 1.0) * 0.9 : 0.0;
                 b = max(b, -0.62 - 0.1 * k.z);
                 float pic = k.y > 0.62 ? 0.30 * exp(-d * d * 26.0) : 0.0;
-                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * (d < 1.0 ? 26.0 : 9.0));
+                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * mix(9.0, 26.0, d < 1.0));
                 h += (b + pic + bord) * R * (1.0 - sm * 0.55) * smoothstep(2.6, 1.2, d);
                 if (jeune > 0.0) {
                     vec3 w = normalize(cross(C, vec3(0.3, 0.9, 0.2)));
@@ -1452,7 +1452,7 @@ void main() {
     float te = h * 9.0;
     h = mix(h, (floor(te) + smoothstep(0.25, 0.75, fract(te))) / 9.0, 0.32);
     float ca = abs(fbm(d * 1.9 + s * 2.0 + w * 0.35, 6));
-    float cy = smoothstep(0.05, 0.0, ca) * smoothstep(0.02, 0.26, fbm(d * 1.1 - s, 3)) * (mod == 5.0 ? 0.35 : 1.0);
+    float cy = smoothstep(0.05, 0.0, ca) * smoothstep(0.02, 0.26, fbm(d * 1.1 - s, 3)) * mix(1.0, 0.35, mod == 5.0);
     h -= cy * 0.10 * (1.0 + 0.4 * cretes(d * 14.0 + s, 4));
     cy *= 1.0 - ch.y;
     h += ch.x * 0.30;
@@ -1463,7 +1463,7 @@ void main() {
         h *= 0.7;
         for (int i = 0; i < 4; i++) {
             float r = angle_entre(d, ta[i].xyz) / ta[i].w;
-            h += smoothstep(1.0, 0.0, r) * (i == 0 ? 0.34 : 0.24) * (1.0 - 0.0) - smoothstep(0.16, 0.10, r) * 0.05;
+            h += smoothstep(1.0, 0.0, r) * mix(0.24, 0.34, i == 0) * (1.0 - 0.0) - smoothstep(0.16, 0.10, r) * 0.05;
         }
         h += smoothstep(0.75, 0.1, angle_entre(d, ta[4].xyz)) * 0.16;
         h -= smoothstep(1.0, 0.55, angle_entre(d, ta[5].xyz) / ta[5].w) * 0.26;
@@ -1559,9 +1559,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -1967,7 +1967,7 @@ float plis(float x) {
 vec2 chaines(vec3 d, vec3 s, vec3 w) {
     float f = fbm(d * 1.30 + s * 1.9 + w * 0.50, 5) + fbm(d * 11.0 + s, 4) * 0.022;
     float actif = smoothstep(-0.16, 0.16, bruit(d * 2.1 - s * 1.3));
-    float L = f > 0.0 ? 0.085 : 0.042;
+    float L = mix(0.042, 0.085, f > 0.0);
     float z = exp(-f * f / (L * L)) * actif;
     float col = 0.72 + 0.28 * smoothstep(-0.35, 0.25, bruit(d * 13.0 + s * 2.0));
     float arete = cretes(d * 13.0 + s + w * 0.6, 8);
@@ -2039,7 +2039,7 @@ void main() {
         vec4 m = textureLod(cote, u2, 0.0);
         base = (m.r - 0.5) * 0.9 + fbm(d * 22.0, 6) * 0.10 * (1.0 - abs(m.r - 0.5) * 1.6);
         mt = m.b;
-        h = base * (base < 0.0 ? 0.42 : 0.11);
+        h = base * mix(0.11, 0.42, base < 0.0);
         float cr = cretes(d * 9.0 + w * 0.5, 8);
         float pl = plis(mt * 2.6 + bruit(d * 16.0) * 0.5 + bruit(d * 41.0) * 0.25);
         h += step(0.0, base) * (mt * (0.07 + 0.32 * cr + 0.14 * pl * (0.35 + cr)) + cr * 0.05 * smoothstep(0.0, 0.25, base)) * smoothstep(0.0, 0.12, base);
@@ -2143,9 +2143,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -2455,14 +2455,15 @@ void main() {
     g /= 1.0 + 0.45 * sl;
     vec3 n = normalize(d - t * g.x - b * g.y);
     float la = abs(d.y);
-    float T = temp - 273.0 - la * la * 52.0 + 16.0 - max(h, 0.0) * (mod == 3.0 ? 78.0 : 70.0) + r.z * 7.0;
+    float T = temp - 273.0 - la * la * 52.0 + 16.0 - max(h, 0.0) * mix(70.0, 78.0, mod == 3.0) + r.z * 7.0;
     float hu = r.z * 1.1 + 0.12 + 0.42 * cos(la * 3.14159265 * 3.0) - 0.12;
     if (mod == 3.0) {
         hu = 0.72 - r.y * 1.15 + r.z * 0.45;
     }
     if (h < 0.0) {
         float p = clamp(-h / 0.20, 0.0, 1.0);
-        float vif = max(smoothstep(0.25, 0.40, c3.r / max(c3.b, 0.01)), smoothstep(1.3, 1.7, c3.g / max(c3.b, 0.01)));
+        float clair_calc_1 = max(c3.b, 0.01);
+        float vif = max(smoothstep(0.25, 0.40, c3.r / clair_calc_1), smoothstep(1.3, 1.7, c3.g / clair_calc_1));
         c = mix(mix(vec3(0.050, 0.185, 0.215), c3 * 0.85, vif), mix(mix(vec3(0.010, 0.055, 0.130), c3, 0.25), c3 * 0.48, vif), smoothstep(0.0, 0.22, p));
         c = mix(c, mix(vec3(0.004, 0.018, 0.058), c3 * 0.22, vif), smoothstep(0.15, 1.0, p));
         mer = 1.0;
@@ -2479,7 +2480,7 @@ void main() {
         c = mix(c, fo, smoothstep(0.36, 0.68, hu));
         c = mix(c, tu, smoothstep(7.0, -3.0, T));
         c = mix(c, vec3(0.33, 0.29, 0.25) * (0.8 + 0.4 * r.w), clamp(smoothstep(0.35, 1.5, sl) * 0.8 + smoothstep(0.20, 0.34, h) * 0.6, 0.0, 1.0));
-        c = mix(c, ds * 1.12, smoothstep(mod == 3.0 ? 0.003 : 0.012, 0.0, h) * 0.6);
+        c = mix(c, ds * 1.12, smoothstep(mix(0.012, 0.003, mod == 3.0), 0.0, h) * 0.6);
         float ne = smoothstep(-4.0, -11.0, T + fbm(d * 24.0 + s, 5) * 12.0 - smoothstep(0.5, 2.0, sl) * 4.0);
         c = mix(c, vec3(0.86, 0.89, 0.93), ne);
         c *= 1.0 + fbm(d * 50.0 + s, 4) * 0.20;
@@ -2509,181 +2510,7 @@ void main() {
     o1 = vec4(n * 0.5 + 0.5, em);
 }
 `,
-  relief_3: `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-
-out vec4 couleur;
-in vec3 dl;
-uniform float px;
-uniform vec3 gr;
-uniform float eau;
-uniform float mod;
-uniform float rug;
-uniform sampler2D cote;
-
-uvec3 pcg(uvec3 v) {
-    v = v * 1664525u + 1013904223u;
-    v.x += v.y * v.z;
-    v.y += v.z * v.x;
-    v.z += v.x * v.y;
-    v = v ^ v >> 16u;
-    v.x += v.y * v.z;
-    v.y += v.z * v.x;
-    v.z += v.x * v.y;
-    return v;
-}
-
-vec3 hasard(vec3 p) {
-    return vec3(pcg(uvec3(ivec3(p) + ivec3(1048576)))) * (1.0 / 4294967296.0);
-}
-
-float bruit(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = p - i;
-    vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    return 1.35 * mix(mix(mix(dot(hasard(i + vec3(0.0, 0.0, 0.0)) * 2.0 - 1.0, f - vec3(0.0, 0.0, 0.0)), dot(hasard(i + vec3(1.0, 0.0, 0.0)) * 2.0 - 1.0, f - vec3(1.0, 0.0, 0.0)), u.x), mix(dot(hasard(i + vec3(0.0, 1.0, 0.0)) * 2.0 - 1.0, f - vec3(0.0, 1.0, 0.0)), dot(hasard(i + vec3(1.0, 1.0, 0.0)) * 2.0 - 1.0, f - vec3(1.0, 1.0, 0.0)), u.x), u.y), mix(mix(dot(hasard(i + vec3(0.0, 0.0, 1.0)) * 2.0 - 1.0, f - vec3(0.0, 0.0, 1.0)), dot(hasard(i + vec3(1.0, 0.0, 1.0)) * 2.0 - 1.0, f - vec3(1.0, 0.0, 1.0)), u.x), mix(dot(hasard(i + vec3(0.0, 1.0, 1.0)) * 2.0 - 1.0, f - vec3(0.0, 1.0, 1.0)), dot(hasard(i + vec3(1.0, 1.0, 1.0)) * 2.0 - 1.0, f - vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z);
-}
-
-float fbm(vec3 p, int n) {
-    float a = 0.5;
-    float s = 0.0;
-    for (int i = 0; i < n; i++) {
-        s += a * bruit(p);
-        p = mat3(0.0, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64) * p * 2.03 + 7.1;
-        a *= 0.5;
-    }
-    return s;
-}
-
-vec3 bruit_vecteur(vec3 p, int n) {
-    return vec3(fbm(p, n), fbm(p + 31.4, n), fbm(p - 17.7, n));
-}
-
-float cretes(vec3 p, int n) {
-    float a = 0.5;
-    float s = 0.0;
-    float w = 1.0;
-    for (int i = 0; i < n; i++) {
-        float x = 1.0 - abs(bruit(p)) * 1.6;
-        x *= x;
-        s += a * x * w;
-        w = clamp(x * 1.6, 0.0, 1.0);
-        p = mat3(0.0, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64) * p * 2.07 + 3.7;
-        a *= 0.5;
-    }
-    return s;
-}
-
-float plis(float x) {
-    float r = 1.0 - abs(fract(x) - 0.5) * 2.0;
-    return r * r * (3.0 - 2.0 * r);
-}
-
-vec2 chaines(vec3 d, vec3 s, vec3 w) {
-    float f = fbm(d * 1.30 + s * 1.9 + w * 0.50, 5) + fbm(d * 11.0 + s, 4) * 0.022;
-    float actif = smoothstep(-0.16, 0.16, bruit(d * 2.1 - s * 1.3));
-    float L = f > 0.0 ? 0.085 : 0.042;
-    float z = exp(-f * f / (L * L)) * actif;
-    float col = 0.72 + 0.28 * smoothstep(-0.35, 0.25, bruit(d * 13.0 + s * 2.0));
-    float arete = cretes(d * 13.0 + s + w * 0.6, 8);
-    float pli = plis(f * 34.0 + bruit(d * 10.0 + s) * 0.55 + bruit(d * 27.0 - s) * 0.22);
-    return vec2(z * col * (0.22 + 0.30 * pli * (0.4 + arete) + 0.78 * arete), z);
-}
-
-float montre(float f, float px) {
-    return smoothstep(0.40 / f, 0.14 / f, px);
-}
-
-float grain(vec3 d, vec3 s, float px) {
-    float f = 190.0;
-    float a = 1.0;
-    float h = 0.0;
-    vec3 p = d * 190.0 + s;
-    for (int i = 0; i < 7; i++) {
-        float k = montre(f, px);
-        if (k <= 0.0) {
-            break;
-        }
-        h += bruit(p) * a * k;
-        p = mat3(0.0, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64) * p * 2.03 + 7.1;
-        f *= 2.03;
-        a *= 0.52;
-    }
-    return h * 0.0040;
-}
-
-float ravins(vec3 d, vec3 s, float px) {
-    float f = 90.0;
-    float a = 1.0;
-    float h = 0.0;
-    float w = 1.0;
-    vec3 p = d * 90.0 + s;
-    for (int i = 0; i < 7; i++) {
-        float k = montre(f, px);
-        if (k <= 0.0) {
-            break;
-        }
-        float x = 1.0 - abs(bruit(p)) * 1.7;
-        x *= x;
-        h += (x - 0.45) * a * k * w;
-        w = clamp(x * 1.5, 0.15, 1.0);
-        p = mat3(0.0, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64) * p * 2.07 + 3.7;
-        f *= 2.07;
-        a *= 0.50;
-    }
-    return h * 0.011;
-}
-
-void main() {
-    vec3 d = normalize(dl);
-    vec3 s = gr * 17.0;
-    float h = 0.0;
-    float a = 0.0;
-    float b = 0.0;
-    float c = 0.0;
-    vec3 w = bruit_vecteur(d * 1.6 + s, 5);
-    float base = 0.0;
-    float mt = 0.0;
-    if (mod == 3.0) {
-        vec2 uv = vec2(atan(-d.z, d.x) / (2.0 * 3.14159265) + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
-        vec3 D = d + bruit_vecteur(d * 14.0, 4) * 0.012;
-        if (px < 0.0018) {
-            D += bruit_vecteur(d * 75.0 + 3.0, 5) * 0.0062 * smoothstep(0.0018, 0.0009, px);
-        }
-        vec2 u2 = vec2(atan(-D.z, D.x) / (2.0 * 3.14159265) + 0.5, acos(clamp(D.y, -1.0, 1.0)) / 3.14159265);
-        vec4 m = textureLod(cote, u2, 0.0);
-        base = (m.r - 0.5) * 0.9 + fbm(d * 22.0, 6) * 0.10 * (1.0 - abs(m.r - 0.5) * 1.6);
-        mt = m.b;
-        h = base * (base < 0.0 ? 0.42 : 0.11);
-        float cr = cretes(d * 9.0 + w * 0.5, 8);
-        float pl = plis(mt * 2.6 + bruit(d * 16.0) * 0.5 + bruit(d * 41.0) * 0.25);
-        h += step(0.0, base) * (mt * (0.07 + 0.32 * cr + 0.14 * pl * (0.35 + cr)) + cr * 0.05 * smoothstep(0.0, 0.25, base)) * smoothstep(0.0, 0.12, base);
-        a = m.g;
-        c = mt;
-    } else {
-        base = fbm(d * (1.05 + rug * 0.7) + s + w * (0.55 + rug * 0.5), 9) + 0.035 - (eau - 0.5) * 0.78;
-        mt = cretes(d * 2.6 + s * 2.0 + w * 0.7, 8);
-        float mm = smoothstep(-0.02, 0.28, fbm(d * 1.7 - s + w * 0.4, 4) + 0.06);
-        h = base * 0.62;
-        vec2 ch = chaines(d, s, w);
-        float co = (base - 0.085) / 0.055;
-        float cote2 = exp(-co * co) * smoothstep(0.02, 0.30, bruit(d * 1.5 + s * 2.7));
-        float mc = max(ch.x, cote2 * (0.20 + 0.85 * cretes(d * 9.0 + s * 1.4 + w * 0.5, 8)));
-        h += smoothstep(0.0, 0.16, base) * mt * mm * 0.26;
-        h += smoothstep(-0.16, 0.07, base) * mc * 0.42;
-        h += smoothstep(0.0, 0.08, base) * fbm(d * 30.0 + s, 5) * 0.03;
-        float ri = abs(fbm(d * 4.2 + s * 1.7 + w * 0.5, 6));
-        h -= smoothstep(0.03, 0.0, ri) * smoothstep(0.0, 0.03, h) * smoothstep(0.22, 0.05, h) * 0.045;
-        a = 0.0;
-        c = min(max(mm * mt * 0.8, max(ch.y, cote2) * (0.25 + mc)), 1.0);
-    }
-    b = fbm(d * 2.3 + s * 2.3 + w * 0.6, 6);
-    h += (grain(d, s, px) * (0.35 + 0.65 * smoothstep(0.0, 0.05, h)) + ravins(d, s, px) * min(c * 1.4, 1.0) * smoothstep(0.0, 0.05, h)) * smoothstep(-0.06, -0.01, h);
-    couleur = vec4(h, a, b, c);
-}
-`,
+  relief_3: null,
   couleur_3: `#version 300 es
 precision highp float;
 precision highp int;
@@ -2760,9 +2587,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -3072,14 +2899,15 @@ void main() {
     g /= 1.0 + 0.45 * sl;
     vec3 n = normalize(d - t * g.x - b * g.y);
     float la = abs(d.y);
-    float T = temp - 273.0 - la * la * 52.0 + 16.0 - max(h, 0.0) * (mod == 3.0 ? 78.0 : 70.0) + r.z * 7.0;
+    float T = temp - 273.0 - la * la * 52.0 + 16.0 - max(h, 0.0) * mix(70.0, 78.0, mod == 3.0) + r.z * 7.0;
     float hu = r.z * 1.1 + 0.12 + 0.42 * cos(la * 3.14159265 * 3.0) - 0.12;
     if (mod == 3.0) {
         hu = 0.72 - r.y * 1.15 + r.z * 0.45;
     }
     if (h < 0.0) {
         float p = clamp(-h / 0.20, 0.0, 1.0);
-        float vif = max(smoothstep(0.25, 0.40, c3.r / max(c3.b, 0.01)), smoothstep(1.3, 1.7, c3.g / max(c3.b, 0.01)));
+        float clair_calc_1 = max(c3.b, 0.01);
+        float vif = max(smoothstep(0.25, 0.40, c3.r / clair_calc_1), smoothstep(1.3, 1.7, c3.g / clair_calc_1));
         c = mix(mix(vec3(0.050, 0.185, 0.215), c3 * 0.85, vif), mix(mix(vec3(0.010, 0.055, 0.130), c3, 0.25), c3 * 0.48, vif), smoothstep(0.0, 0.22, p));
         c = mix(c, mix(vec3(0.004, 0.018, 0.058), c3 * 0.22, vif), smoothstep(0.15, 1.0, p));
         mer = 1.0;
@@ -3096,7 +2924,7 @@ void main() {
         c = mix(c, fo, smoothstep(0.36, 0.68, hu));
         c = mix(c, tu, smoothstep(7.0, -3.0, T));
         c = mix(c, vec3(0.33, 0.29, 0.25) * (0.8 + 0.4 * r.w), clamp(smoothstep(0.35, 1.5, sl) * 0.8 + smoothstep(0.20, 0.34, h) * 0.6, 0.0, 1.0));
-        c = mix(c, ds * 1.12, smoothstep(mod == 3.0 ? 0.003 : 0.012, 0.0, h) * 0.6);
+        c = mix(c, ds * 1.12, smoothstep(mix(0.012, 0.003, mod == 3.0), 0.0, h) * 0.6);
         float ne = smoothstep(-4.0, -11.0, T + fbm(d * 24.0 + s, 5) * 12.0 - smoothstep(0.5, 2.0, sl) * 4.0);
         c = mix(c, vec3(0.86, 0.89, 0.93), ne);
         c *= 1.0 + fbm(d * 50.0 + s, 4) * 0.20;
@@ -3205,7 +3033,7 @@ vec2 crateres(vec3 p, float f, float dens, float sm, vec3 gr) {
                 float b = d < 1.0 ? (d * d - 1.0) * 0.9 : 0.0;
                 b = max(b, -0.62 - 0.1 * k.z);
                 float pic = k.y > 0.62 ? 0.30 * exp(-d * d * 26.0) : 0.0;
-                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * (d < 1.0 ? 26.0 : 9.0));
+                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * mix(9.0, 26.0, d < 1.0));
                 h += (b + pic + bord) * R * (1.0 - sm * 0.55) * smoothstep(2.6, 1.2, d);
                 if (jeune > 0.0) {
                     vec3 w = normalize(cross(C, vec3(0.3, 0.9, 0.2)));
@@ -3244,7 +3072,7 @@ float plis(float x) {
 vec2 chaines(vec3 d, vec3 s, vec3 w) {
     float f = fbm(d * 1.30 + s * 1.9 + w * 0.50, 5) + fbm(d * 11.0 + s, 4) * 0.022;
     float actif = smoothstep(-0.16, 0.16, bruit(d * 2.1 - s * 1.3));
-    float L = f > 0.0 ? 0.085 : 0.042;
+    float L = mix(0.042, 0.085, f > 0.0);
     float z = exp(-f * f / (L * L)) * actif;
     float col = 0.72 + 0.28 * smoothstep(-0.35, 0.25, bruit(d * 13.0 + s * 2.0));
     float arete = cretes(d * 13.0 + s + w * 0.6, 8);
@@ -3417,9 +3245,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -3815,7 +3643,7 @@ float plis(float x) {
 vec2 chaines(vec3 d, vec3 s, vec3 w) {
     float f = fbm(d * 1.30 + s * 1.9 + w * 0.50, 5) + fbm(d * 11.0 + s, 4) * 0.022;
     float actif = smoothstep(-0.16, 0.16, bruit(d * 2.1 - s * 1.3));
-    float L = f > 0.0 ? 0.085 : 0.042;
+    float L = mix(0.042, 0.085, f > 0.0);
     float z = exp(-f * f / (L * L)) * actif;
     float col = 0.72 + 0.28 * smoothstep(-0.35, 0.25, bruit(d * 13.0 + s * 2.0));
     float arete = cretes(d * 13.0 + s + w * 0.6, 8);
@@ -3854,7 +3682,7 @@ vec2 crateres(vec3 p, float f, float dens, float sm, vec3 gr) {
                 float b = d < 1.0 ? (d * d - 1.0) * 0.9 : 0.0;
                 b = max(b, -0.62 - 0.1 * k.z);
                 float pic = k.y > 0.62 ? 0.30 * exp(-d * d * 26.0) : 0.0;
-                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * (d < 1.0 ? 26.0 : 9.0));
+                float bord = 0.42 * exp(-(d - 1.0) * (d - 1.0) * mix(9.0, 26.0, d < 1.0));
                 h += (b + pic + bord) * R * (1.0 - sm * 0.55) * smoothstep(2.6, 1.2, d);
                 if (jeune > 0.0) {
                     vec3 w = normalize(cross(C, vec3(0.3, 0.9, 0.2)));
@@ -3936,9 +3764,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -4092,9 +3920,9 @@ int paysages_brasse(int x, int y, int z) {
 }
 
 float paysages_pente_de(int h, float a, float b, float c) {
-    float u = (h & 8) == 0 ? a : b;
-    float v = (h & 12) == 0 ? b : c;
-    return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    float u = mix(b, a, (h & 8) == 0);
+    float v = mix(c, b, (h & 12) == 0);
+    return mix(-u, u, (h & 1) == 0) + mix(-v, v, (h & 2) == 0);
 }
 
 float paysages_onde(float x, float y, float z) {
@@ -4298,7 +4126,7 @@ float paysages_bouche(int nature) {
     if (nature == 1) {
         return 0.075;
     }
-    return nature == 2 ? 0.40 : 0.135;
+    return mix(0.135, 0.40, nature == 2);
 }
 
 float paysages_forme_volcan(float d, int nature, float s, float l) {
@@ -4366,7 +4194,7 @@ float paysages_chaleur_volcan(float a, float b, float c, float d, int nature, fl
         h = 1.0 - paysages_doux(0.082 - min(l * 0.4, 0.03), 0.092 + l * 0.4, d + 0.030 * paysages_onde(s, d * 5.0, s * 0.7));
     }
     float w = 0.0045 + 0.004 * d;
-    h = max(h, (1.0 - paysages_doux(max(0.0, w - l * 0.5), w + l * 0.5 + 0.002, k)) * min(1.0, 1.6 * w / max(l, 0.001)) * (0.9 - 0.45 * paysages_doux(0.2, 1.0, d)) * (nature == 2 ? 0.45 : 1.0));
+    h = max(h, (1.0 - paysages_doux(max(0.0, w - l * 0.5), w + l * 0.5 + 0.002, k)) * min(1.0, 1.6 * w / max(l, 0.001)) * (0.9 - 0.45 * paysages_doux(0.2, 1.0, d)) * mix(1.0, 0.45, nature == 2));
     return h * vif;
 }
 
@@ -4374,7 +4202,7 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
     float R = pay.x;
     vec4 C0 = vec4(0.0, 0.0, 0.0, -1.0);
     vec4 S0 = vec4(0.0);
-    float nature = io ? 2.0 : 0.0;
+    float nature = mix(0.0, 2.0, io);
     float pres = 3.0;
     vec3 depot = vec3(0.0);
     float force = 0.0;
@@ -4395,7 +4223,7 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
         float k = exp(-(x - 0.86) * (x - 0.86) * 34.0) + 0.30 * smoothstep(1.05, 0.6, x);
         if (an > 0.5 && x < 1.6 && k > force) {
             force = k;
-            depot = fract(an * 0.5) > 0.25 ? vec3(0.44, 0.120, 0.045) : vec3(0.80, 0.76, 0.66);
+            depot = mix(vec3(0.80, 0.76, 0.66), vec3(0.44, 0.120, 0.045), bvec3(fract(an * 0.5) > 0.25));
         }
     }
     if (force > 0.0) {
@@ -4406,7 +4234,7 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
     float em = 0.0;
     vec3 ha = vec3(0.0);
     float couvre = 0.0;
-    vec3 sombre = io ? vec3(0.050, 0.042, 0.038) : vec3(0.013, 0.011, 0.010);
+    vec3 sombre = mix(vec3(0.013, 0.011, 0.010), vec3(0.050, 0.042, 0.038), bvec3(io));
     for (int m = 0; m < 3; m++) {
         vec4 C = C0;
         vec4 S = S0;
@@ -4439,8 +4267,8 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
                 if (abs(f) < 0.28 && l < mieux) {
                     mieux = l;
                     C = vec4(v * pas / R, r * pas / R);
-                    float vif = float(paysages_brasse(cz, cy + 77, cx + g) & 255) < (io ? 56.32 : m == 1 ? 102.4 : 128.0) ? 1.0 : 0.0;
-                    S = vec4(float(j >> 8 & 255) * 0.37, m == 1 ? nature : 1.0, vif, part * (1.0 - smoothstep(0.19, 0.28, abs(f))));
+                    float vif = float(paysages_brasse(cz, cy + 77, cx + g) & 255) < (io ? 56.32 : mix(128.0, 102.4, m == 1)) ? 1.0 : 0.0;
+                    S = vec4(float(j >> 8 & 255) * 0.37, mix(1.0, nature, m == 1), vif, part * (1.0 - smoothstep(0.19, 0.28, abs(f))));
                 }
             }
         }
@@ -4456,7 +4284,7 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
         float x = 9.0;
         float H = paysages_altitude_volcan(r * R, na, pay.z) * poids;
         for (int n = 0; n < 3; n++) {
-            vec3 dn = n == 0 ? d : normalize(d + (n == 1 ? t : b) * e);
+            vec3 dn = n == 0 ? d : normalize(d + mix(b, t, bvec3(n == 1)) * e);
             vec3 q = dn - C.xyz;
             if (m > 0) {
                 q -= dn * dot(q, dn);
@@ -4486,7 +4314,7 @@ vec4 volcans_peints(vec3 c, vec3 d, vec3 t, vec3 b, float e, vec4 pay, int nt, b
             c = mix(c, sombre * (0.9 + 0.35 * v), trou * 0.96);
         } else {
             float pied = smoothstep(1.10, 0.80, x) * poids;
-            c = mix(c, vec3(0.021, 0.0185, 0.0175) * clamp(0.95 + mix(1.5, 1.15, smoothstep(2.0, 12.0, lo)) * v, 0.40, 2.0), pied * (m == 0 ? 0.88 : 0.55));
+            c = mix(c, vec3(0.021, 0.0185, 0.0175) * clamp(0.95 + mix(1.5, 1.15, smoothstep(2.0, 12.0, lo)) * v, 0.40, 2.0), pied * mix(0.55, 0.88, m == 0));
             c = mix(c, sombre, fr * 0.75);
             c = mix(c, c * 0.30 + sombre * 0.2, trou);
         }
@@ -4543,7 +4371,7 @@ void main() {
     vec3 qv = vec3(0.0);
     vec4 kv = volcans_peints(c, d, t, b, px * 1.3, pay, nt, io, lo, qv);
     c = io ? kv.rgb : mix(k.rgb * clamp(kv.rgb / max(c, vec3(0.0005)), 0.0, 3.0), kv.rgb, max(qv.z, 0.0));
-    em = max(max(em, k.a * 0.40) * (1.0 - qv.z), kv.a * (io ? 0.42 : 1.0));
+    em = max(max(em, k.a * 0.40) * (1.0 - qv.z), kv.a * mix(1.0, 0.42, io));
     n = normalize(n - t * qv.x - b * qv.y);
     o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), mer);
     o1 = vec4(n * 0.5 + 0.5, em);
@@ -4650,7 +4478,7 @@ void main() {
             float ca = cos(a);
             float sa = sin(a);
             p = normalize(p * ca + cross(C, p) * sa + C * dot(C, p) * (1.0 - ca));
-            to = max(to, smoothstep(1.10, 0.62, x) * (i == 0 ? 1.0 : 0.7));
+            to = max(to, smoothstep(1.10, 0.62, x) * mix(0.7, 1.0, i == 0));
             oeil = max(oeil, smoothstep(0.95, 1.12, x) * smoothstep(1.55, 1.18, x));
         }
     }
@@ -4668,8 +4496,9 @@ void main() {
             vec2 D = vec2((fract(u) - 0.35 - 0.3 * k.z) / nb * 6.2831853 * cos(la0) / 1.5, la0 - lr - (k.y - 0.5) * 0.03);
             float x = length(D) / R;
             if (x < 2.6) {
-                float a = 3.6 * exp(-x * x * 0.9) * (lr > 0.0 ? 1.0 : -1.0);
-                p = normalize(p * cos(a) + cross(d, p) * sin(a) + d * dot(d, p) * (1.0 - cos(a)));
+                float a = 3.6 * exp(-x * x * 0.9) * mix(-1.0, 1.0, lr > 0.0);
+                float clair_calc_1 = cos(a);
+                p = normalize(p * clair_calc_1 + cross(d, p) * sin(a) + d * dot(d, p) * (1.0 - clair_calc_1));
                 ov = max(ov, smoothstep(1.0, 0.45, x) * (0.5 + 0.5 * k.z));
             }
         }
@@ -4720,7 +4549,7 @@ void main() {
     vec3 r1 = cross(dy, d);
     vec3 r2 = cross(d, dx);
     float de = dot(dx, r1);
-    vec3 g = (r1 * dFdx(h) + r2 * dFdy(h)) / (abs(de) > 1e-12 ? de : 1e-12);
+    vec3 g = (r1 * dFdx(h) + r2 * dFdy(h)) / mix(1e-12, de, abs(de) > 1e-12);
     vec3 n = normalize(d - g * 0.0032 / (1.0 + length(g) * 0.008));
     float fo = clamp(smoothstep(0.55, 1.0, ag) * 0.6 + bl * 1.2 + oeil * 0.6 + smoothstep(0.5, 0.8, abs(d.y)) * 0.4, 0.0, 1.0);
     o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), 0.0);
@@ -4850,17 +4679,19 @@ void main() {
         float la = r.x * 2.0 - 1.0;
         la = sign(la) * (trop ? 0.20 + abs(la) * 0.20 : 0.52 + abs(la) * 0.38);
         float lo = r.y * 6.283;
-        vec3 C = vec3(cos(lo) * sqrt(1.0 - la * la), la, sin(lo) * sqrt(1.0 - la * la));
+        float clair_calc_1 = sqrt(1.0 - la * la);
+        vec3 C = vec3(cos(lo) * clair_calc_1, la, sin(lo) * clair_calc_1);
         float R = trop ? 0.045 + 0.030 * r.z : 0.15 + 0.17 * r.z;
         float x = length(d - C) / R;
         if (x < 3.4) {
             float se = 0.0 - sign(la);
-            float a = se * (trop ? 3.4 : 3.3) * exp(-x * 1.0) * smoothstep(3.3, 1.6, x);
-            p = p * cos(a) + cross(C, p) * sin(a) + C * dot(C, p) * (1.0 - cos(a));
+            float a = se * mix(3.3, 3.4, trop) * exp(-x * 1.0) * smoothstep(3.3, 1.6, x);
+            float clair_calc_2 = cos(a);
+            p = p * clair_calc_2 + cross(C, p) * sin(a) + C * dot(C, p) * (1.0 - clair_calc_2);
             vec3 e1 = normalize(vec3(C.z, 0.0, 0.0 - C.x));
             vec3 e2 = cross(C, e1);
             vec3 v = d - C;
-            float u = atan(dot(v, e2), dot(v, e1)) * se + (trop ? 3.1 : 2.0) * log(x + 0.10) + r2.x * 6.283 + fbm(d * 9.0 / (R * 9.0 + 0.3) + s, 4) * 1.3;
+            float u = atan(dot(v, e2), dot(v, e1)) * se + mix(2.0, 3.1, trop) * log(x + 0.10) + r2.x * 6.283 + fbm(d * 9.0 / (R * 9.0 + 0.3) + s, 4) * 1.3;
             float fin = smoothstep(3.3, 2.2, x);
             if (trop) {
                 float bras = 0.5 + 0.5 * cos(u * 2.0);
@@ -4881,7 +4712,8 @@ void main() {
     float f = fbm_net(z * 4.0 + w * 1.1 - s, 7, 11.0, po);
     float b = choux(d * 15.0 + (p - d) * 5.0 + w * 1.6 + s, 8, 15.0, po);
     float vent = smoothstep(0.35, 0.62, abs(la));
-    float zone = 0.17 * exp(-la * la * 90.0) - 0.25 * exp(-pow((abs(la) - 0.38) / 0.15, 2.0)) + 0.05 * smoothstep(0.55, 0.80, abs(la));
+    float clair_calc_3 = abs(la);
+    float zone = 0.17 * exp(-la * la * 90.0) - 0.25 * exp(-pow((clair_calc_3 - 0.38) / 0.15, 2.0)) + 0.05 * smoothstep(0.55, 0.80, clair_calc_3);
     float g1 = montre(240.0, px);
     if (g1 > 0.0) {
         f += (fbm(z * 95.0 + f * 1.5, 5) * 0.42 + fbm(z * 420.0 - s, 4) * 0.22 * montre(1000.0, px)) * g1;
@@ -5006,7 +4838,7 @@ vec3 impacts(vec2 u, float per, float dens, float s) {
             }
             float vieux = k2.y * k2.y;
             float cu = d < 1.0 ? max((d * d - 1.0) * 0.85, -0.55) : 0.0;
-            float bo = 0.34 * exp(-(d - 1.0) * (d - 1.0) * (d < 1.0 ? 30.0 : 7.0));
+            float bo = 0.34 * exp(-(d - 1.0) * (d - 1.0) * mix(7.0, 30.0, d < 1.0));
             o.x += (cu + bo) * R * (1.0 - 0.75 * vieux) * smoothstep(2.6, 1.6, d);
             o.y += exp(-(d - 1.0) * (d - 1.0) * 3.5) * step(0.8, k2.z) * step(1.0, d) + bo * (1.0 - vieux);
             o.z += smoothstep(0.8, 0.3, d) * (1.0 - vieux);
@@ -5086,7 +4918,7 @@ vec2 matiere(vec2 u0, vec4 g, int fin) {
     vec3 k3 = tirage(i, vec2(170.0), 98.0);
     float bl = step(0.86, k3.z) * smoothstep(0.30, 0.10, length(q - i - 0.32 - 0.36 * k3.xy));
     h += bl * 0.0011;
-    ton += bl * (k3.x > 0.4 ? 0.35 : -0.35);
+    ton += bl * mix(-0.35, 0.35, k3.x > 0.4);
     return vec2(h, ton);
 }
 
@@ -5276,6 +5108,37 @@ void main() {
 }
 `,
 };
+textures_glsl.relief_3 = textures_glsl.relief_2;
+Object.defineProperty(textures_glsl, "compileGL", { value: (() => {
+  const contexts = new WeakMap();
+  function compileGL(gl, stage, source) {
+    let stages = contexts.get(gl);
+    if (!stages) {
+      contexts.set(gl, stages = new Map());
+      stages.lost = () => contexts.delete(gl);
+      gl.canvas.addEventListener('webglcontextlost', stages.lost, { once: true });
+    }
+    let shaders = stages.get(stage);
+    if (!shaders) stages.set(stage, shaders = new Map());
+    const old = shaders.get(source);
+    if (old) return old;
+    const shader = gl.createShader(stage);
+    if (!shader) throw new Error('WebGL: createShader failed');
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    shaders.set(source, shader);
+    return shader;
+  }
+  compileGL.clear = gl => {
+    const stages = contexts.get(gl);
+    if (!stages) return;
+    gl.canvas.removeEventListener('webglcontextlost', stages.lost);
+    for (const shaders of stages.values())
+      for (const shader of shaders.values()) gl.deleteShader(shader);
+    contexts.delete(gl);
+  };
+  return compileGL;
+})() });
 
 </script><script>
 /* Fabrique de textures : chaque monde reçoit les siennes, peintes sur mesure par la carte graphique à partir de sa graine.
@@ -5369,7 +5232,8 @@ const Textures = (() => {
   }
 
   // ---------- L'atelier ----------
-  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+  // Un même cache WebGL sert au rendu et aux textures.
+  const sh = (t, s) => G.compileGL(gl, t, s);
   // La carte graphique prépare ses programmes en parallèle ; on ne les attend qu'au moment de s'en servir
   function amorce(v, f, L = ['p']) { const p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b); L.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); return { p, a, b }; }
   function acheve({ p, a, b }) { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error((gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const m = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[m] = gl.getUniformLocation(p, m); } return { p, u }; }
@@ -5520,7 +5384,7 @@ void main() {
     }
     float D = length(c);
     vec3 f = c / D;
-    vec3 a = normalize(cross(abs(f.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), f));
+    vec3 a = normalize(cross(mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), bvec3(abs(f.y) < 0.9)), f));
     vec3 b = cross(f, a);
     float s = Rq * D / sqrt(max(D * D - Rq * Rq, 1e-6));
     w = c + (a * p.x + b * p.y) * s;
@@ -5681,7 +5545,7 @@ void main() {
     }
     float I = L / (d * d) * ecl;
     float po = portee >= 0.0 ? portee : -portee * sqrt(L * vieux);
-    float f = po > 0.0 ? smoothstep(po, po * 0.72, d) : portee >= 0.0 ? 1.0 : 0.0;
+    float f = po > 0.0 ? smoothstep(po, po * 0.72, d) : mix(0.0, 1.0, portee >= 0.0);
     if (gl_VertexID == cache) {
         f = 0.0;
     }
@@ -5690,7 +5554,7 @@ void main() {
     float s = 1.7 + 4.4 * pow(clamp(I * 3.0 * min(force, 1.0), 0.0, 1.6), 0.36);
     gl_PointSize = s * pt;
     k = vec4(mix(co, vec3(1.0), 0.25) * min(a, 7.0) / (1.0 + s * 0.16) * force, 1.0);
-    gl_Position = f > 0.0 ? g : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = mix(vec4(2.0, 2.0, 2.0, 1.0), g, bvec4(f > 0.0));
 }
 `,
   ligne_point: `#version 300 es
@@ -5771,7 +5635,7 @@ void main() {
     float mi = 3.0 * px * D / an.y * smoothstep(1.05, 1.8, D / an.y);
     if (abs(g) < mi) {
         vec3 v = c / D - rep[1] * g;
-        P += rep[1] * dot(P, normalize(v)) * (mi - abs(g)) * (g < 0.0 ? 1.0 : -1.0);
+        P += rep[1] * dot(P, normalize(v)) * (mi - abs(g)) * mix(-1.0, 1.0, g < 0.0);
     }
     w = c + P;
     gl_Position = projette(w, cam, foc, dy);
@@ -5930,7 +5794,7 @@ vec3 hasard(vec3 p) {
 vec3 galaxies_lointaines(vec3 d) {
     vec3 c = vec3(0.0);
     for (int k = 0; k < 2; k++) {
-        float f = k == 0 ? 9.0 : 19.0;
+        float f = mix(19.0, 9.0, k == 0);
         vec3 i = floor(d * f);
         for (int m = 0; m < 8; m++) {
             vec3 j = i + vec3(m & 1, m >> 1 & 1, m >> 2 & 1) * sign(fract(d * f) - 0.5);
@@ -5945,13 +5809,13 @@ vec3 galaxies_lointaines(vec3 d) {
             }
             vec3 D = d - C;
             vec3 a = normalize(cross(C, r2 - 0.5));
-            float ta = (k == 0 ? 0.0085 : 0.0038) * (0.5 + r2.x);
+            float ta = mix(0.0038, 0.0085, k == 0) * (0.5 + r2.x);
             float x = dot(D, a) / ta;
             float y = dot(D, cross(C, a)) / ta / (0.25 + 0.7 * r.x);
             float q = sqrt(x * x + y * y);
             float an = atan(y, x) + log(q + 0.1) * 3.0;
             float sp = r2.y < 0.55 ? 1.0 + 0.55 * cos(an * 2.0) * smoothstep(0.2, 0.8, q) : 1.0;
-            c += mix(vec3(1.0, 0.80, 0.58), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 1.2, q) * step(r2.y, 0.55)) * (exp(-q * 2.6) * sp + 0.9 * exp(-q * q * 26.0)) * (k == 0 ? 0.10 : 0.055);
+            c += mix(vec3(1.0, 0.80, 0.58), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 1.2, q) * step(r2.y, 0.55)) * (exp(-q * 2.6) * sp + 0.9 * exp(-q * q * 26.0)) * mix(0.055, 0.10, k == 0);
         }
     }
     return c;
@@ -5981,7 +5845,7 @@ uniform sampler3D br;
 uniform vec3 oeil;
 
 vec3 direction_face(vec2 q, int face) {
-    return normalize(face == 0 ? vec3(1.0, -q.y, -q.x) : face == 1 ? vec3(-1.0, -q.y, q.x) : face == 2 ? vec3(q.x, 1.0, q.y) : face == 3 ? vec3(q.x, -1.0, -q.y) : face == 4 ? vec3(q.x, -q.y, 1.0) : vec3(-q.x, -q.y, -1.0));
+    return normalize(face == 0 ? vec3(1.0, -q.y, -q.x) : face == 1 ? vec3(-1.0, -q.y, q.x) : face == 2 ? vec3(q.x, 1.0, q.y) : face == 3 ? vec3(q.x, -1.0, -q.y) : mix(vec3(-q.x, -q.y, -1.0), vec3(q.x, -q.y, 1.0), bvec3(face == 4)));
 }
 
 uvec3 pcg(uvec3 v) {
@@ -6094,7 +5958,7 @@ vec4 traverse_galaxie(vec3 o, vec3 d, float j, int N, sampler3D br) {
 vec3 galaxies_lointaines(vec3 d) {
     vec3 c = vec3(0.0);
     for (int k = 0; k < 2; k++) {
-        float f = k == 0 ? 9.0 : 19.0;
+        float f = mix(19.0, 9.0, k == 0);
         vec3 i = floor(d * f);
         for (int m = 0; m < 8; m++) {
             vec3 j = i + vec3(m & 1, m >> 1 & 1, m >> 2 & 1) * sign(fract(d * f) - 0.5);
@@ -6109,13 +5973,13 @@ vec3 galaxies_lointaines(vec3 d) {
             }
             vec3 D = d - C;
             vec3 a = normalize(cross(C, r2 - 0.5));
-            float ta = (k == 0 ? 0.0085 : 0.0038) * (0.5 + r2.x);
+            float ta = mix(0.0038, 0.0085, k == 0) * (0.5 + r2.x);
             float x = dot(D, a) / ta;
             float y = dot(D, cross(C, a)) / ta / (0.25 + 0.7 * r.x);
             float q = sqrt(x * x + y * y);
             float an = atan(y, x) + log(q + 0.1) * 3.0;
             float sp = r2.y < 0.55 ? 1.0 + 0.55 * cos(an * 2.0) * smoothstep(0.2, 0.8, q) : 1.0;
-            c += mix(vec3(1.0, 0.80, 0.58), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 1.2, q) * step(r2.y, 0.55)) * (exp(-q * 2.6) * sp + 0.9 * exp(-q * q * 26.0)) * (k == 0 ? 0.10 : 0.055);
+            c += mix(vec3(1.0, 0.80, 0.58), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 1.2, q) * step(r2.y, 0.55)) * (exp(-q * 2.6) * sp + 0.9 * exp(-q * q * 26.0)) * mix(0.055, 0.10, k == 0);
         }
     }
     return c;
@@ -6202,13 +6066,13 @@ vec3 poudre_etoiles(vec2 u, float f, float s, float px) {
 vec3 grain_etoiles(vec3 n, float w) {
     vec3 a = abs(n);
     vec2 u = n.xy / a.z;
-    float f = n.z > 0.0 ? 0.0 : 1.0;
+    float f = mix(1.0, 0.0, n.z > 0.0);
     if (a.x > a.y && a.x > a.z) {
         u = n.yz / a.x;
-        f = n.x > 0.0 ? 2.0 : 3.0;
+        f = mix(3.0, 2.0, n.x > 0.0);
     } else if (a.y > a.z) {
         u = n.zx / a.y;
-        f = n.y > 0.0 ? 4.0 : 5.0;
+        f = mix(5.0, 4.0, n.y > 0.0);
     }
     float l = -log2(max(w, 1e-7) * 8.0);
     float k = floor(l);
@@ -6379,7 +6243,8 @@ vec4 plaques(vec2 p, float K, float t) {
             }
         }
     }
-    return vec4(sqrt(d2) - sqrt(d1), ou, sqrt(d1));
+    float clair_calc_1 = sqrt(d1);
+    return vec4(sqrt(d2) - clair_calc_1, ou, clair_calc_1);
 }
 
 float granules(vec3 n, float K, float f, float t) {
@@ -6411,12 +6276,13 @@ float region(int i, float gra, float act, float gros, float tm, out vec3 N, out 
     if (h.x > 0.22 + 0.80 * sqrt(act)) {
         return 0.0;
     }
-    float la = (0.10 + 0.50 * g.x * (1.0 + 0.9 * max(act - 0.4, 0.0))) * ((i & 1) == 0 ? 1.0 : -1.0);
+    float la = (0.10 + 0.50 * g.x * (1.0 + 0.9 * max(act - 0.4, 0.0))) * mix(-1.0, 1.0, (i & 1) == 0);
     float lo = (fi + 0.75 * g.y) * 2.3999632;
-    N = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
+    float clair_calc_2 = cos(la);
+    N = vec3(clair_calc_2 * cos(lo), sin(la), clair_calc_2 * sin(lo));
     vec3 es = vec3(-sin(lo), 0.0, cos(lo));
     vec3 no = cross(es, N);
-    float an = (0.10 + 0.55 * (h.y - 0.35)) * ((i & 1) == 0 ? 1.0 : -1.0);
+    float an = (0.10 + 0.55 * (h.y - 0.35)) * mix(-1.0, 1.0, (i & 1) == 0);
     A = es * cos(an) + no * sin(an);
     ph = fract(tm * floor(15.0 + 17.0 * h.z) / 4096.0 + g.z);
     return (0.055 + 0.095 * g.z * g.z) * (0.85 + 0.9 * act) / sqrt(gros);
@@ -6486,7 +6352,8 @@ vec2 arches(vec3 O, vec3 d, float sol, float px, float gra, float act, float gro
         }
         float er = ph - 0.62;
         bool part = er > 0.0 && h.y < 0.35 + 0.65 * act;
-        float Le = s * (1.5 + 110.0 * max(er, 0.0) * max(er, 0.0) * (0.5 + h.z));
+        float clair_calc_3 = max(er, 0.0);
+        float Le = s * (1.5 + 110.0 * clair_calc_3 * clair_calc_3 * (0.5 + h.z));
         vec3 Q = N * (1.0 - 0.10 * s);
         vec3 w = Q - O;
         float tq = dot(w, d);
@@ -6504,7 +6371,7 @@ vec2 arches(vec3 O, vec3 d, float sol, float px, float gra, float act, float gro
             float fj = float(j);
             float a = (fj - 4.0) * 0.30 + 0.16 * sin(fj * 2.4 + gi * 9.0);
             vec3 W = N * cos(a) + Y * sin(a);
-            float vr = 0.34 * sin(fj * 1.7 + gi * 7.0) + tor * 0.5 * (a > 0.0 ? 1.0 : -1.0);
+            float vr = 0.34 * sin(fj * 1.7 + gi * 7.0) + tor * 0.5 * mix(-1.0, 1.0, a > 0.0);
             vec3 B = A * cos(vr) + Y * sin(vr);
             vec3 M = normalize(cross(B, W));
             float k = dot(d, M);
@@ -6528,7 +6395,8 @@ vec2 arches(vec3 O, vec3 d, float sol, float px, float gra, float act, float gro
             float r2 = u * u + v * v;
             float L = r2 * sqrt(r2) / (v * v) / gon;
             float ta = atan(v, u);
-            float ep = min(1.0 / abs(k), 3.0) * smoothstep(0.03, 0.22, abs(k));
+            float clair_calc_4 = abs(k);
+            float ep = min(1.0 / clair_calc_4, 3.0) * smoothstep(0.03, 0.22, clair_calc_4);
             if (L < 2.6) {
                 float g = gi + fj * 0.219;
                 float fi = f1 * 2.5 * r2 / (v * v) / abs(k);
@@ -6536,7 +6404,7 @@ vec2 arches(vec3 O, vec3 d, float sol, float px, float gra, float act, float gro
                 float b2 = grain(vec3(L * 1.9 + g, g * 2.3, 0.05 * ta), br) * smoothstep(0.16, 0.04, fi);
                 float b3 = grain(vec3(L * 5.3 - g, g * 3.1, 0.03 * ta), br) * smoothstep(0.06, 0.015, fi);
                 float br0 = max(0.10 + 0.9 * b1 + 0.9 * b2 + 0.6 * b3, 0.0);
-                float fw = 0.75 + 0.55 * grain(vec3(ta * 0.16 + tm * 0.0048828125 * ((j & 1) == 0 ? 1.0 : -1.0), L * 0.9 + g, g), br);
+                float fw = 0.75 + 0.55 * grain(vec3(ta * 0.16 + tm * 0.0048828125 * mix(-1.0, 1.0, (j & 1) == 0), L * 0.9 + g, g), br);
                 float en = smoothstep(0.45, 0.85, L) * smoothstep(2.6, 1.1, L);
                 float x = br0 * br0 * fw * en * ep;
                 e.x += x * (0.55 + 7.0 * fl * smoothstep(1.9, 0.9, L));
@@ -6580,14 +6448,14 @@ void main() {
     vec3 clair = mix(co, vec3(1.0), 0.18) * vec3(1.0, 0.88, 0.62);
     vec3 fonce = co * co * vec3(1.0, 0.42, 0.16);
     float bout = sorte < 1.5 ? smoothstep(8600.0, 6900.0, te) : 0.0;
-    float gr0 = sorte == 1.0 ? 0.35 : 1.0;
+    float gr0 = mix(1.0, 0.35, sorte == 1.0);
     float sol = 1e9;
     if (b < 1.0 + bp && tc > 0.0) {
         float z = sqrt(max(0.0, 1.0 - b * b));
         sol = tc - z;
         vec3 n = normalize(-p - d * z) * rep;
         float mu = z;
-        float gros = sorte == 1.0 ? 0.35 : 1.0;
+        float gros = mix(1.0, 0.35, sorte == 1.0);
         vec3 m = n * gros + gra;
         float t = tm * 0.006;
         vec3 v = vec3(grain(m * 0.9 + t, br), grain(m * 0.9 + 0.4 - t, br), grain(m * 0.9 + 0.8 + t, br));
@@ -6643,7 +6511,7 @@ void main() {
         col *= a;
     }
     if (a < 1.0) {
-        float be = tc > 0.0 ? b : D;
+        float be = mix(D, b, tc > 0.0);
         float h = max(be - 1.0, 0.0);
         vec3 dc = -p / max(b, 1e-4);
         vec3 s = dc * 0.8 + gra;
@@ -7282,17 +7150,17 @@ float fondu_face(vec3 ab) {
 }
 
 float axe_de(vec3 ab, int rang) {
-    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : ab.z > ab.y ? 2.0 : 1.0;
+    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : mix(1.0, 2.0, ab.z > ab.y);
     if (rang == 0) {
         return g;
     }
     if (g < 0.5) {
-        return ab.y >= ab.z ? 1.0 : 2.0;
+        return mix(2.0, 1.0, ab.y >= ab.z);
     }
     if (g < 1.5) {
-        return ab.x > ab.z ? 0.0 : 2.0;
+        return mix(2.0, 0.0, ab.x > ab.z);
     }
-    return ab.x > ab.y ? 0.0 : 1.0;
+    return mix(1.0, 0.0, ab.x > ab.y);
 }
 
 vec4 pose_matiere(vec3 oc, float R, float fk, sampler2D ms, float bas, float etire) {
@@ -7307,13 +7175,13 @@ vec4 pose_matiere(vec3 oc, float R, float fk, sampler2D ms, float bas, float eti
         float pc = c == 0 ? pf : 1.0 - pf;
         if (pc > 0.004) {
             float ax = axe_de(ab, c);
-            vec3 e1 = ax < 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+            vec3 e1 = mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), bvec3(ax < 0.5));
             vec3 e2 = ax > 0.5 && ax < 1.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
             float et = ax > 0.5 && ax < 1.5 ? 1.0 : 1.0 / etire;
             vec2 p0 = vec2(dot(oc, e1) * et, dot(oc, e2)) * (R / 16.0);
             for (int i = 0; i < 3; i++) {
                 float k = k0 + float(i) - 1.0;
-                float pi = (i == 0 ? 1.0 - fr : i == 1 ? 1.0 : fr) * pc;
+                float pi = (i == 0 ? 1.0 - fr : mix(fr, 1.0, i == 1)) * pc;
                 pi *= smoothstep(bas - 1.2, bas + 0.8, k);
                 if (pi > 0.004) {
                     float a = etire < 1.01 ? k * 0.588 : 0.0;
@@ -7375,7 +7243,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -7531,7 +7399,7 @@ void main() {
                 for (int i = 0; i < 2; i++) {
                     float po = i == 0 ? dj.z : 1.0 - dj.z;
                     if (po > 0.004) {
-                        float an2 = cr * (i == 0 ? dj.x : dj.y);
+                        float an2 = cr * mix(dj.y, dj.x, i == 0);
                         float co = cos(an2);
                         float si = sin(an2);
                         vec3 o2 = vec3(ob.x * co - ob.z * si, ob.y, ob.z * co + ob.x * si);
@@ -7550,7 +7418,7 @@ void main() {
                     }
                 }
             } else {
-                t = peau(ob, tc, to, M0, M1, loa, lc0, lo0, lc1, lo1, fl, type > 5.5 ? hs.x : 0.0, m, pt, sl);
+                t = peau(ob, tc, to, M0, M1, loa, lc0, lo0, lc1, lo1, fl, mix(0.0, hs.x, type > 5.5), m, pt, sl);
                 no = m.rgb * 2.0 - 1.0;
                 if (type > 5.5) {
                     vec4 g2 = grain_geante(ob, fw, sl, br);
@@ -7601,7 +7469,7 @@ void main() {
                     }
                 }
                 al *= max(0.3, 1.0 + v * 0.40 * sec);
-                no -= g * (type == 4.0 ? 0.5 : type < 0.5 ? 0.55 : 0.85) * sec + g * 0.035 * (1.0 - sec);
+                no -= g * (type == 4.0 ? 0.5 : mix(0.85, 0.55, type < 0.5)) * sec + g * 0.035 * (1.0 - sec);
             } else {
                 al *= 1.0 + grain_g;
             }
@@ -7625,7 +7493,8 @@ void main() {
             Li *= lumiere_recue(X, 1.0, max(l0, -0.12), Hn, bM, tR, cM, abso);
         }
         if (type < 0.5 || type == 4.0 && !atm || type == 5.0 && !atm) {
-            float r = max(ndl, 0.0) / (max(ndl, 0.0) + ndv + 0.02);
+            float clair_calc_1 = max(ndl, 0.0);
+            float r = clair_calc_1 / (clair_calc_1 + ndv + 0.02);
             float al2 = dot(d, -L);
             r = mix(r * 2.0, max(ndl, 0.0) * 1.7, smoothstep(0.004, 0.0006, fw) * 0.65);
             col = al * Li * r * jour * (0.62 + 0.38 * pow(max(0.0, -dot(-d, -L)) * 0.5 + 0.5, 2.0)) * 1.05;
@@ -7651,7 +7520,7 @@ void main() {
         if (mer > 0.02 && type < 4.5 && refl > 0.0) {
             vec3 h = normalize(L - d);
             float nh = max(dot(normalize(mix(n, N, 0.04)), h), 0.0);
-            float ro = type == 4.0 ? 0.30 : 0.235;
+            float ro = mix(0.235, 0.30, type == 4.0);
             float k = ro * ro;
             float dn = nh * nh * (k * k - 1.0) + 1.0;
             float fr = 0.02 + 0.98 * pow(1.0 - max(dot(h, L), 0.0), 5.0);
@@ -7791,11 +7660,11 @@ uniform vec4 ft;
 float le_long(float a, vec4 s) {
     float da = a - s.z;
     da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
-    return da * s.x * (s.w > 0.0 ? 1.0 : -1.0);
+    return da * s.x * mix(-1.0, 1.0, s.w > 0.0);
 }
 
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec2(0.0, 1.0);
     }
@@ -7815,7 +7684,7 @@ vec3 sillon(float r, float a, vec4 s, float fw) {
     vec2 v = vague_lune(q, le_long(a, s), s.y, abs(s.w), fw);
     float e = abs(q) - s.y - v.x;
     float t = max(fw, s.y * 0.004);
-    return vec3(mix(1.0, smoothstep(-t, t, e), min(1.0, s.y * 1.5 / t)), v.y, r - (q > 0.0 ? v.x : -v.x));
+    return vec3(mix(1.0, smoothstep(-t, t, e), min(1.0, s.y * 1.5 / t)), v.y, r - mix(-v.x, v.x, q > 0.0));
 }
 
 float ombre_lunes(vec3 w, vec3 L, float al, float net) {
@@ -7843,14 +7712,14 @@ float coule_bord(float q0, float x, float w, float H, float fl, float fw, sample
     if (H <= 0.0 || k < 0.02) {
         return 1.0;
     }
-    float av = q0 > 0.0 ? -x : x;
-    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float av = mix(x, -x, q0 > 0.0);
+    float c = mix(0.63, 0.17, q0 > 0.0);
     float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
     return clamp(1.0 + 0.30 * k * n, 0.60, 1.4);
 }
 
 vec3 voile_lune(float q, float x, float w) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec3(0.0);
     }
@@ -7879,13 +7748,13 @@ float ombre_bosses(float r, float a, vec4 s, vec3 l, float H, float fw) {
     float x = le_long(a, s);
     float q = r - s.x;
     float lo = min(H * 1.1 / max(abs(l.y), 0.02), s.y * 6.0);
-    if (s.y <= 0.0 || H <= 0.0 || fw > H * 4.0 || abs(q) > s.y * 3.5 + lo || abs(x) > s.y * 90.0 || abs(q) > lo && (q > 0.0 ? -x : x) < 0.0 - lo) {
+    if (s.y <= 0.0 || H <= 0.0 || fw > H * 4.0 || abs(q) > s.y * 3.5 + lo || abs(x) > s.y * 90.0 || abs(q) > lo && mix(x, -x, q > 0.0) < 0.0 - lo) {
         return 1.0;
     }
     float lu = l.x * cos(a) + l.z * sin(a);
-    float lv = (l.z * cos(a) - l.x * sin(a)) * (s.w > 0.0 ? 1.0 : -1.0);
+    float lv = (l.z * cos(a) - l.x * sin(a)) * mix(-1.0, 1.0, s.w > 0.0);
     float o = 0.0;
-    float sy = l.y > 0.0 ? 1.0 : -1.0;
+    float sy = mix(-1.0, 1.0, l.y > 0.0);
     float h0 = voile_lune(q, x, s.y).x * H * sy;
     for (int i = 0; i < 16; i++) {
         float t = lo * (float(i) + 0.6) / 16.0;
@@ -8054,7 +7923,7 @@ uniform sampler2D ta;
 uniform sampler3D br;
 
 vec3 voile_lune(float q, float x, float w) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec3(0.0);
     }
@@ -8065,7 +7934,7 @@ vec3 voile_lune(float q, float x, float w) {
 }
 
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec2(0.0, 1.0);
     }
@@ -8085,7 +7954,7 @@ float premier_voile(vec3 o, vec3 d, vec4 v, float loin, float px) {
     float a0 = v.x;
     float w = v.y;
     float H = v.z;
-    float dy = abs(d.y) > 1e-4 ? d.y : 1e-4;
+    float dy = mix(1e-4, d.y, abs(d.y) > 1e-4);
     float t0 = (H * 1.02 - o.y) / dy;
     float t1 = (-H * 1.02 - o.y) / dy;
     float t = max(min(t0, t1), 0.0);
@@ -8123,7 +7992,8 @@ float premier_voile(vec3 o, vec3 d, vec4 v, float loin, float px) {
         F0 = F;
         tp = t;
         float ds = max(abs(q), w * 0.7);
-        float de = max(w - v.w * 1.05 - abs(q), abs(q) - w * 5.4);
+        float clair_calc_1 = abs(q);
+        float de = max(w - v.w * 1.05 - clair_calc_1, clair_calc_1 - w * 5.4);
         t += de > w * 0.02 ? de / hz : max(abs(F) / (abs(dy) + hz * H * k.y * (0.75 * k.z + 1.4) / ds + 1e-4) * 0.9, max(px * t * 0.5, H * 0.01));
     }
     return -1.0;
@@ -8132,7 +8002,7 @@ float premier_voile(vec3 o, vec3 d, vec4 v, float loin, float px) {
 float le_long(float a, vec4 s) {
     float da = a - s.z;
     da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
-    return da * s.x * (s.w > 0.0 ? 1.0 : -1.0);
+    return da * s.x * mix(-1.0, 1.0, s.w > 0.0);
 }
 
 vec3 sillon(float r, float a, vec4 s, float fw) {
@@ -8143,7 +8013,7 @@ vec3 sillon(float r, float a, vec4 s, float fw) {
     vec2 v = vague_lune(q, le_long(a, s), s.y, abs(s.w), fw);
     float e = abs(q) - s.y - v.x;
     float t = max(fw, s.y * 0.004);
-    return vec3(mix(1.0, smoothstep(-t, t, e), min(1.0, s.y * 1.5 / t)), v.y, r - (q > 0.0 ? v.x : -v.x));
+    return vec3(mix(1.0, smoothstep(-t, t, e), min(1.0, s.y * 1.5 / t)), v.y, r - mix(-v.x, v.x, q > 0.0));
 }
 
 float reste_plat(float r, float a, vec4 s, float fo, float fw) {
@@ -8164,14 +8034,14 @@ float coule_bord(float q0, float x, float w, float H, float fl, float fw, sample
     if (H <= 0.0 || k < 0.02) {
         return 1.0;
     }
-    float av = q0 > 0.0 ? -x : x;
-    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float av = mix(x, -x, q0 > 0.0);
+    float c = mix(0.63, 0.17, q0 > 0.0);
     float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
     return clamp(1.0 + 0.30 * k * n, 0.60, 1.4);
 }
 
 float bloc_part(int k, float op) {
-    float p = k == 0 ? 0.012 : k == 1 ? 0.06 : k == 2 ? 0.24 : k == 3 ? 0.60 : k == 4 ? 0.86 : 0.96;
+    float p = k == 0 ? 0.012 : k == 1 ? 0.06 : k == 2 ? 0.24 : k == 3 ? 0.60 : mix(0.96, 0.86, k == 4);
     return p * smoothstep(0.02, 0.45, op);
 }
 
@@ -8208,7 +8078,7 @@ float ombre_blocs(vec3 P, vec3 L, float s, float k, vec4 G, float ht, float dens
     vec2 ce = floor(A);
     vec2 fr = A - ce;
     vec2 iv = s / max(abs(v), vec2(1e-5));
-    vec2 pa = vec2(v.x > 0.0 ? 1.0 : -1.0, v.y > 0.0 ? 1.0 : -1.0);
+    vec2 pa = vec2(mix(-1.0, 1.0, v.x > 0.0), mix(-1.0, 1.0, v.y > 0.0));
     vec2 co = vec2(v.x > 0.0 ? 1.0 - fr.x : fr.x, v.y > 0.0 ? 1.0 - fr.y : fr.y) * iv;
     float sorti = 0.0;
     float y0 = P.y + ht;
@@ -8259,13 +8129,13 @@ float ombre_bosses(float r, float a, vec4 s, vec3 l, float H, float fw) {
     float x = le_long(a, s);
     float q = r - s.x;
     float lo = min(H * 1.1 / max(abs(l.y), 0.02), s.y * 6.0);
-    if (s.y <= 0.0 || H <= 0.0 || fw > H * 4.0 || abs(q) > s.y * 3.5 + lo || abs(x) > s.y * 90.0 || abs(q) > lo && (q > 0.0 ? -x : x) < 0.0 - lo) {
+    if (s.y <= 0.0 || H <= 0.0 || fw > H * 4.0 || abs(q) > s.y * 3.5 + lo || abs(x) > s.y * 90.0 || abs(q) > lo && mix(x, -x, q > 0.0) < 0.0 - lo) {
         return 1.0;
     }
     float lu = l.x * cos(a) + l.z * sin(a);
-    float lv = (l.z * cos(a) - l.x * sin(a)) * (s.w > 0.0 ? 1.0 : -1.0);
+    float lv = (l.z * cos(a) - l.x * sin(a)) * mix(-1.0, 1.0, s.w > 0.0);
     float o = 0.0;
-    float sy = l.y > 0.0 ? 1.0 : -1.0;
+    float sy = mix(-1.0, 1.0, l.y > 0.0);
     float h0 = voile_lune(q, x, s.y).x * H * sy;
     for (int i = 0; i < 16; i++) {
         float t = lo * (float(i) + 0.6) / 16.0;
@@ -8330,7 +8200,7 @@ void main() {
     int NP = NO + int(float(NO) * 1.0 * smoothstep(0.35, 0.75, ph));
     float dy = d.y;
     if (abs(dy) < 1e-5) {
-        dy = dy >= 0.0 ? 1e-5 : -1e-5;
+        dy = mix(-1e-5, 1e-5, dy >= 0.0);
     }
     bool sv = vo.w > 0.5;
     float tv = -1.0;
@@ -8506,7 +8376,7 @@ void main() {
                 vec2 ce = floor(A);
                 vec2 fr = A - ce;
                 vec2 iv = s / max(abs(d.xz), vec2(1e-5));
-                vec2 pa = vec2(d.x > 0.0 ? 1.0 : -1.0, d.z > 0.0 ? 1.0 : -1.0);
+                vec2 pa = vec2(mix(-1.0, 1.0, d.x > 0.0), mix(-1.0, 1.0, d.z > 0.0));
                 vec2 co = vec2(d.x > 0.0 ? 1.0 - fr.x : fr.x, d.z > 0.0 ? 1.0 - fr.y : fr.y) * iv;
                 float t = t0;
                 for (int i = 0; i < 30; i++) {
@@ -8646,7 +8516,7 @@ void main() {
             }
             s2 *= 0.25;
         }
-        float hb = ha * (pr > tv ? 0.15 : 1.0);
+        float hb = ha * mix(1.0, 0.15, pr > tv);
         couleur = vec4(bl * hb, hb + (1.0 - hb) * (1.0 - oc) * 0.85);
         return;
     }
@@ -8693,7 +8563,7 @@ float vers_avant(float ph) {
 }
 
 vec2 vague_lune(float q, float x, float w, float A, float fw) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec2(0.0, 1.0);
     }
@@ -8706,7 +8576,7 @@ vec2 vague_lune(float q, float x, float w, float A, float fw) {
 }
 
 vec3 voile_lune(float q, float x, float w) {
-    float av = q > 0.0 ? -x : x;
+    float av = mix(x, -x, q > 0.0);
     if (av <= 0.0) {
         return vec3(0.0);
     }
@@ -8727,8 +8597,8 @@ float coule_bord(float q0, float x, float w, float H, float fl, float fw, sample
     if (H <= 0.0 || k < 0.02) {
         return 1.0;
     }
-    float av = q0 > 0.0 ? -x : x;
-    float c = q0 > 0.0 ? 0.17 : 0.63;
+    float av = mix(x, -x, q0 > 0.0);
+    float c = mix(0.63, 0.17, q0 > 0.0);
     float n = texture(br, vec3(q0 / w * 3.1, av / H * 0.06 - fl * 0.20, c)).r + 0.8 * texture(br, vec3(q0 / w * 9.0, av / H * 0.24 - fl * 0.80, c + 0.2)).r;
     return clamp(1.0 + 0.30 * k * n, 0.60, 1.4);
 }
@@ -8745,7 +8615,7 @@ float anneau_lumiere(float op, float ll, float vv, float ph, float pou) {
 }
 
 float bloc_part(int k, float op) {
-    float p = k == 0 ? 0.012 : k == 1 ? 0.06 : k == 2 ? 0.24 : k == 3 ? 0.60 : k == 4 ? 0.86 : 0.96;
+    float p = k == 0 ? 0.012 : k == 1 ? 0.06 : k == 2 ? 0.24 : k == 3 ? 0.60 : mix(0.96, 0.86, k == 4);
     return p * smoothstep(0.02, 0.45, op);
 }
 
@@ -8780,9 +8650,9 @@ vec4 trainee(float q, float x, float y, float R, float w, float A, float ym, flo
     }
     float lo = w * 1.10 - R * 0.55;
     float u = clamp((a - R * 0.55) / lo, 0.0, 1.0);
-    float co = q > 0.0 ? 0.0 : 2.4;
+    float co = mix(2.4, 0.0, q > 0.0);
     float ra = R * (0.07 + 0.34 * u * (0.45 + 0.55 * u) + 0.04 * u * sin(u * 9.0 + co));
-    float yc = ym * (1.0 - u) * (1.0 - u) + R * 0.55 * sin(u * 5.2 + co) * u * (1.0 - u) * 2.2 * (q > 0.0 ? 1.0 : -1.0);
+    float yc = ym * (1.0 - u) * (1.0 - u) + R * 0.55 * sin(u * 5.2 + co) * u * (1.0 - u) * 2.2 * mix(-1.0, 1.0, q > 0.0);
     float u2 = u * u;
     float pe = (2.0 * u + 3.6 * u2 * u) * w / lo;
     float dx = (x - w * (0.02 + 1.0 * u2 + 0.9 * u2 * u2)) / sqrt(1.0 + pe * pe);
@@ -8811,7 +8681,7 @@ vec4 trainee(float q, float x, float y, float R, float w, float A, float ym, flo
         float g = textureLod(br, vec3(dx / R, y / R, s) * 2.7, 0.0).r * smoothstep(0.05, 0.015, px / R);
         float na = smoothstep(0.92, 0.50, u);
         de = de * clamp(0.62 + (0.6 + 1.5 * na) * n, 0.22 * (1.0 - na), 2.4) + 2.2 * de * na * smoothstep(0.16, 0.34, g);
-        fo = smoothstep(0.07 * w, -0.03 * w, a - w - vague_lune(q, q < 0.0 ? -x : x, w, A, 0.0).x);
+        fo = smoothstep(0.07 * w, -0.03 * w, a - w - vague_lune(q, mix(x, -x, q < 0.0), w, A, 0.0).x);
     }
     return vec4(de * smoothstep(R * 0.76, R * 1.0, sqrt(q * q + x * x + (y - ym) * (y - ym))) * fo * smoothstep(1.75, 1.05, abs(X)) * smoothstep(1.75, 1.2, abs(Y)) * (1.0 - 0.40 * u) * (0.45 + 0.55 * pl), 0.0, ra, pl);
 }
@@ -8823,7 +8693,7 @@ void main() {
     float Rl = sl.z;
     float dy = d.y;
     if (abs(dy) < 1e-4) {
-        dy = dy >= 0.0 ? 1e-4 : -1e-4;
+        dy = mix(-1e-4, 1e-4, dy >= 0.0);
     }
     float ph = dot(d, l);
     float ec = 0.55 + 1.3 * max(vers_avant(ph) - 0.30, 0.0);
@@ -8845,7 +8715,7 @@ void main() {
         vec3 p = o + d * max(tn, 0.0);
         float q = (2.0 * a0 * p.z + p.z * p.z + p.x * p.x) / (length(vec2(a0 + p.z, p.x)) + a0);
         float m = min((Hm + (tn < 0.0 ? abs(o.y) : 0.0)) / abs(dy) * hz, 1e7);
-        bosses = abs(q) - m < wi * 5.4 && abs(q) + m > wi - sl.w * 1.05 && (abs(q) < m || (q > 0.0 ? -p.x : p.x) + m > 0.0) && abs(p.x) - m < wi * 260.0;
+        bosses = abs(q) - m < wi * 5.4 && abs(q) + m > wi - sl.w * 1.05 && (abs(q) < m || mix(p.x, -p.x, q > 0.0) + m > 0.0) && abs(p.x) - m < wi * 260.0;
     }
     bool pres = cm - bm * bm < wi * wi * 5.3;
     if (!bosses && !pres) {
@@ -8890,7 +8760,8 @@ void main() {
             }
             vec3 p = o + d * t;
             float q = (2.0 * a0 * p.z + p.z * p.z + p.x * p.x) / (length(vec2(a0 + p.z, p.x)) + a0);
-            float de = max(wi - sl.w * 1.05 - abs(q), abs(q) - wi * 5.4);
+            float clair_calc_1 = abs(q);
+            float de = max(wi - sl.w * 1.05 - clair_calc_1, clair_calc_1 - wi * 5.4);
             if (i >= 0) {
                 vec3 v = voile_lune(q, p.x, wi);
                 float F = p.y - H * v.x;
@@ -8920,7 +8791,7 @@ void main() {
                         float hx = (voile_lune(q3, p3.x + ep, wi).x - v3.x) * H / ep;
                         float hq = (voile_lune(q3 + ep, p3.x, wi).x - v3.x) * H / ep;
                         vec3 n = normalize(vec3(-hx, 1.0, -hq));
-                        float r0 = q3 - (q3 > 0.0 ? va.x : -va.x);
+                        float r0 = q3 - mix(-va.x, va.x, q3 > 0.0);
                         vec4 te = texture(ta, vec2(((a0 + r0) / R - an.x) / (an.y - an.x), 0.5));
                         float gn = max(abs(dot(n, d)), 0.12);
                         float fq = max(fw * v3.z * 0.3, fw) / gn / wi;
@@ -8928,7 +8799,7 @@ void main() {
                         float op = clamp(te.a * an.z * va.y * coule_bord(r0, p3.x, wi, H, flu, fw / gn, br) * mix(1.0, clamp(0.85 + 1.5 * st, 0.12, 1.9), smoothstep(0.05, 0.45, v3.y) * 0.85 + 0.08), 0.0, 1.0);
                         float al = (1.0 - exp(-op * m * mix(2.6, 1.7, smoothstep(0.05, 0.45, v3.y)) / max(gn, 0.10))) * mb;
                         float ob = 0.0;
-                        float sy = l.y > 0.0 ? 1.0 : -1.0;
+                        float sy = mix(-1.0, 1.0, l.y > 0.0);
                         float lo = H * 1.6 / max(abs(l.y), 0.05);
                         for (int j = 0; j < 14; j++) {
                             float tl = lo * (float(j) + jt) * (float(j) + jt) / 196.0;
@@ -8941,7 +8812,7 @@ void main() {
                         }
                         float nl = dot(n, l);
                         float cl = max(abs(nl), 0.02);
-                        float li = mix(anneau_lumiere(op, -cl, 1.0, ph, an.w), anneau_lumiere(op, cl, 1.0, ph, an.w), smoothstep(-0.10, 0.03, nl * (dot(n, d) < 0.0 ? 1.0 : -1.0)));
+                        float li = mix(anneau_lumiere(op, -cl, 1.0, ph, an.w), anneau_lumiere(op, cl, 1.0, ph, an.w), smoothstep(-0.10, 0.03, nl * mix(-1.0, 1.0, dot(n, d) < 0.0)));
                         li *= ombre_moyenne(op, ph);
                         vec3 pm = p3 - vec3(0.0, ym, 0.0);
                         float el = dot(pm, l);
@@ -8985,7 +8856,7 @@ void main() {
             }
             vec3 p = o + d * t;
             float q = (2.0 * a0 * p.z + p.z * p.z + p.x * p.x) / (length(vec2(a0 + p.z, p.x)) + a0);
-            vec4 s = trainee(q, q > 0.0 ? p.x : -p.x, p.y, Rl, wi, sl.w, ym, flu, 1.0, px * t, abs(dy), br);
+            vec4 s = trainee(q, mix(-p.x, p.x, q > 0.0), p.y, Rl, wi, sl.w, ym, flu, 1.0, px * t, abs(dy), br);
             if (s.y > 0.0) {
                 t += max(s.y * 0.75, max(s.z * 0.20 / max(1.0, s.w * abs(dy) * 1.6), px * t * 0.7)) * (i == 0 ? 0.5 + 0.5 * h : 1.0);
             } else {
@@ -8996,13 +8867,13 @@ void main() {
                     for (int j = 0; j < 3; j++) {
                         vec3 p2 = p + l * s.z * (0.20 + 0.50 * float(j));
                         float q2 = (2.0 * a0 * p2.z + p2.z * p2.z + p2.x * p2.x) / (length(vec2(a0 + p2.z, p2.x)) + a0);
-                        ob += trainee(q2, q2 > 0.0 ? p2.x : -p2.x, p2.y, Rl, wi, sl.w, ym, flu, 0.0, px * t, 1.0, br).x * 0.20;
+                        ob += trainee(q2, mix(-p2.x, p2.x, q2 > 0.0), p2.y, Rl, wi, sl.w, ym, flu, 0.0, px * t, 1.0, br).x * 0.20;
                     }
                     vec3 pm = p - vec3(0.0, ym, 0.0);
                     float e = dot(pm, l);
                     float so = e < 0.0 ? smoothstep(Rl * 0.80, Rl * 1.02, length(pm - l * e)) : 1.0;
                     float u = smoothstep(0.45, 0.92, (abs(q) - Rl * 0.55) / (wi * 1.10 - Rl * 0.55));
-                    vec3 te = q > 0.0 ? c1.rgb : c2.rgb;
+                    vec3 te = mix(c2.rgb, c1.rgb, bvec3(q > 0.0));
                     ct += te * te * vt * k * (cs * 1.75 * so * mix(ec * (0.05 + 1.10 * exp(-ob * 2.1)), lp, u) + amb * 0.8) * (tn > 0.0 && t > tn ? 1.0 - couvre : 1.0);
                     vt *= 1.0 - k * (tn > 0.0 && t > tn ? 1.0 - couvre : 1.0);
                 }
@@ -9115,7 +8986,7 @@ void main() {
         if (disque > 0.0 && r < 16.0) {
             float y = abs(dot(x, ax));
             float H = sqrt(max(r2 - y * y, 0.0)) * epais;
-            dt = min(dt, (0.10 + 0.23 * H) * (1.0 + a) * (fins > 1.5 ? 0.6 : 1.0) + max(y - H * 1.45, 0.0) * 0.65);
+            dt = min(dt, (0.10 + 0.23 * H) * (1.0 + a) * mix(1.0, 0.6, fins > 1.5) + max(y - H * 1.45, 0.0) * 0.65);
         }
         vec3 ac = -1.5 * h2 * x / (r2 * r2 * r);
         v += ac * dt;
@@ -9140,7 +9011,7 @@ void main() {
                     float dop = sqrt((1.0 - 1.0 / rr) * (1.0 - dot(vi, vi))) / (1.0 + dot(vi, normalize(v))) / sqrt(max(1.0 - 1.0 / D, 0.05));
                     float bo = pow(dop, 3.2);
                     float te = pow(3.0 / rr, 0.85) * dop;
-                    float rang = tours + (y * dot(v, ax) < 0.0 ? 1.0 : 0.0);
+                    float rang = tours + mix(0.0, 1.0, y * dot(v, ax) < 0.0);
                     float mince = rang < 2.5 ? 1.0 : 1.0 - smoothstep(0.012, 0.040, px * D);
                     if (rang > 3.5) {
                         mince *= clamp(0.0015 / (px * D), 0.0, 1.0);
@@ -9158,7 +9029,7 @@ void main() {
             break;
         }
     }
-    couleur = vec4(min(col, vec3(3000.0)), mort ? 1.0 : a);
+    couleur = vec4(min(col, vec3(3000.0)), mix(a, 1.0, mort));
 }
 `,
   pose_gaz: `#version 300 es
@@ -9215,8 +9086,8 @@ void main() {
     }
     float z = o.z + d.z * tj;
     float zz = abs(z);
-    float L = z > 0.0 ? lo.x : lo.y;
-    float nu = z > 0.0 ? bo.x : bo.y;
+    float L = mix(lo.y, lo.x, z > 0.0);
+    float nu = mix(bo.y, bo.x, z > 0.0);
     float u = zz / L;
     if (u > 1.0 || zz < 0.2) {
         discard;
@@ -9231,7 +9102,7 @@ void main() {
     float W = largeur_jet(zz) * (1.0 + 2.6 * bout);
     float Wp = max(W, px * tj * 0.8);
     float lz = log(1.0 + zz);
-    float ph = lz * 5.0 + gra * 6.0 + (z > 0.0 ? 0.0 : 3.14);
+    float ph = lz * 5.0 + gra * 6.0 + mix(3.14, 0.0, z > 0.0);
     vec2 he2 = vec2(cos(ph), sin(ph)) * W * 0.34 * smoothstep(0.5, 4.0, zz);
     float s = o.x * -e.y + o.y * e.x - (he2.x * -e.y + he2.y * e.x);
     if (abs(s) > Wp * 3.4) {
@@ -9241,7 +9112,7 @@ void main() {
     float co = sign(z);
     float vu = exp(-zz * 0.35);
     float m0 = zz * 1.7 - tm * 0.55;
-    float gj = gra + (z > 0.0 ? 0.0 : 0.43);
+    float gj = gra + mix(0.43, 0.0, z > 0.0);
     vec3 q0 = vec3(x * 0.16 + 0.3, m0 * 0.16, gj);
     vec3 q1 = vec3(x * 0.16 + 0.3, lz * 1.9 + gj * 3.0, gj + 0.4);
     vec4 g = mix(textureLod(br, q1, 0.0), textureLod(br, q0, 0.0), vu);
@@ -9331,7 +9202,7 @@ void main() {
     vec3 d = normalize(w) * rep;
     vec3 o = -c * rep;
     float ha = 0.17;
-    float iz = 1.0 / (abs(d.z) > 1e-5 ? d.z : 1e-5);
+    float iz = 1.0 / mix(1e-5, d.z, abs(d.z) > 1e-5);
     float z0 = (-ha - o.z) * iz;
     float z1 = (ha - o.z) * iz;
     float t0 = max(min(z0, z1), 0.0);
@@ -9694,15 +9565,15 @@ void main() {
     float gh = abs(no + so - 2.0 * o) + 2.0 * abs(n + s - 2.0 * C.a) + abs(ne + se - 2.0 * e);
     float gv = abs(no + ne - 2.0 * n) + 2.0 * abs(e + o - 2.0 * C.a) + abs(so + se - 2.0 * s);
     bool hz = gh >= gv;
-    float l1 = hz ? s : o;
-    float l2 = hz ? n : e;
+    float l1 = mix(o, s, hz);
+    float l2 = mix(e, n, hz);
     float g1 = abs(l1 - C.a);
     float g2 = abs(l2 - C.a);
-    float sg = g1 >= g2 ? -1.0 : 1.0;
-    float lm = 0.5 * (C.a + (g1 >= g2 ? l1 : l2));
+    float sg = mix(1.0, -1.0, g1 >= g2);
+    float lm = 0.5 * (C.a + mix(l2, l1, g1 >= g2));
     float sl = 0.25 * max(g1, g2);
     vec2 nr = hz ? vec2(0.0, p.y * sg) : vec2(p.x * sg, 0.0);
-    vec2 ta = hz ? vec2(p.x, 0.0) : vec2(0.0, p.y);
+    vec2 ta = mix(vec2(0.0, p.y), vec2(p.x, 0.0), bvec2(hz));
     vec2 c0 = u + nr * 0.5;
     float da = 0.0;
     float db = 0.0;
@@ -9711,7 +9582,7 @@ void main() {
     bool fa = false;
     bool fb = false;
     for (int i = 0; i < 9; i++) {
-        float pa = i < 4 ? 1.0 : i < 7 ? 2.0 : 4.0;
+        float pa = i < 4 ? 1.0 : mix(4.0, 2.0, i < 7);
         if (!fa) {
             da += pa;
             ea = textureLod(t, c0 - ta * da, 0.0).a - lm;
@@ -9726,7 +9597,7 @@ void main() {
             break;
         }
     }
-    float bout = da < db ? ea : eb;
+    float bout = mix(eb, ea, da < db);
     float dec = 0.5 - min(da, db) / (da + db);
     if (bout < 0.0 == C.a < lm) {
         dec = 0.0;
@@ -10092,7 +9963,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -10161,7 +10032,7 @@ void main() {
         ro = mix(ro, cube, 0.35);
     }
     vec3 a = ro * (0.62 + 0.62 * te.y) * max(0.35, 1.0 + 0.75 * v);
-    float des = smoothstep(0.45, 0.95, dot(nn, u) + 0.35 * v - 0.25 * te.w) * (type < 4.5 ? 0.75 : 0.25);
+    float des = smoothstep(0.45, 0.95, dot(nn, u) + 0.35 * v - 0.25 * te.w) * mix(0.25, 0.75, type < 4.5);
     a = mix(a, cube * (1.0 + 0.2 * v), des);
     float pied = smoothstep(-0.10, 0.28, te.z);
     a = mix(cube * 0.85, a, 0.35 + 0.65 * pied);
@@ -10403,17 +10274,17 @@ float fondu_face(vec3 ab) {
 }
 
 float axe_de(vec3 ab, int rang) {
-    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : ab.z > ab.y ? 2.0 : 1.0;
+    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : mix(1.0, 2.0, ab.z > ab.y);
     if (rang == 0) {
         return g;
     }
     if (g < 0.5) {
-        return ab.y >= ab.z ? 1.0 : 2.0;
+        return mix(2.0, 1.0, ab.y >= ab.z);
     }
     if (g < 1.5) {
-        return ab.x > ab.z ? 0.0 : 2.0;
+        return mix(2.0, 0.0, ab.x > ab.z);
     }
-    return ab.x > ab.y ? 0.0 : 1.0;
+    return mix(1.0, 0.0, ab.x > ab.y);
 }
 
 vec2 couches(float al, float v, float fw, sampler3D br) {
@@ -10479,7 +10350,8 @@ vec4 plaques(vec2 p, float K, float t) {
             }
         }
     }
-    return vec4(sqrt(d2) - sqrt(d1), ou, sqrt(d1));
+    float clair_calc_2 = sqrt(d1);
+    return vec4(sqrt(d2) - clair_calc_2, ou, clair_calc_2);
 }
 
 vec2 lave_nue(vec3 q, vec3 ob, float fw, float tm, float milieu, sampler3D br, out vec3 pente) {
@@ -10504,15 +10376,15 @@ vec2 lave_nue(vec3 q, vec3 ob, float fw, float tm, float milieu, sampler3D br, o
         float moyen = i == 0 ? 0.50 + 0.20 * jeune : i == 1 ? 0.15 + 0.10 * jeune : 0.10;
         float c = moyen;
         if (k > 0.0) {
-            vec4 v = plaques((p + gauchi) * K, K, t * (i == 0 ? 1.0 : i == 1 ? 4.0 : 9.0));
+            vec4 v = plaques((p + gauchi) * K, K, t * (i == 0 ? 1.0 : mix(9.0, 4.0, i == 1)));
             float w = large * (0.50 + 0.85 * jeune + 0.9 * max(b2.x * 0.7 + 0.6 * b1.x, -0.3));
             w = max(w, 0.004);
             float w2 = max(w, px * 3.5);
             float joint = (1.0 - smoothstep(0.30 * w2, w2, v.x)) * (w / w2);
-            float age = fract(v.y + tm * (i == 0 ? 1.0 : 3.0) / 1024.0);
+            float age = fract(v.y + tm * mix(3.0, 1.0, i == 0) / 1024.0);
             float neuve = exp(-age * 11.0) * smoothstep(0.0, 0.03, age);
             float halo = exp(-v.x / (w + 0.05)) * 0.20;
-            c = max(joint * (i == 0 ? 1.0 : i == 1 ? 0.70 : 0.50), max(halo, neuve * (i == 0 ? 0.30 : i == 1 ? 0.34 : 0.0)) * (0.8 + 0.5 * b2.x));
+            c = max(joint * (i == 0 ? 1.0 : mix(0.50, 0.70, i == 1)), max(halo, neuve * (i == 0 ? 0.30 : mix(0.0, 0.34, i == 1))) * (0.8 + 0.5 * b2.x));
             vec2 pl = (v.yz - 0.5) * 0.16;
             pente += (e1 * pl.x + e2 * pl.y) * k;
             teinte = mix(teinte, v.z, 0.5 * k);
@@ -10523,7 +10395,7 @@ vec2 lave_nue(vec3 q, vec3 ob, float fw, float tm, float milieu, sampler3D br, o
         } else {
             chaud = max(chaud, c * mix(1.0, 0.55 + 0.45 * jeune, k));
         }
-        K = i == 0 ? 521.0 : 3083.0;
+        K = mix(3083.0, 521.0, i == 0);
         large *= 0.68;
     }
     float kr = smoothstep(0.0016, 0.0004, fw);
@@ -10540,7 +10412,7 @@ vec2 lave_nue(vec3 q, vec3 ob, float fw, float tm, float milieu, sampler3D br, o
 }
 
 float hd_pente(float type) {
-    return type < 0.5 ? 0.62 : type < 1.5 ? 0.50 : type < 3.5 ? 0.42 : type < 4.5 ? 0.50 : 0.6;
+    return type < 0.5 ? 0.62 : type < 1.5 ? 0.50 : type < 3.5 ? 0.42 : mix(0.6, 0.50, type < 4.5);
 }
 
 vec4 vagues(vec3 q, vec3 ob, vec3 vu, float fw, float tm, float fort, sampler3D br, out float flou) {
@@ -10575,8 +10447,8 @@ vec4 vagues(vec3 q, vec3 ob, vec3 vu, float fw, float tm, float fort, sampler3D 
         if (k > 0.0) {
             vec2 K = floor(D * (16000.0 / la) + 0.5);
             float w = floor(sqrt(61.64 / la) / 0.0015339808 + 0.5) * 0.0015339808;
-            vec4 bb = i < 5 ? b1 : i < 10 ? b2 : b3;
-            float de = dot(bb.yzw, vec3(1.1, -0.9, 0.8) * ((i & 1) == 0 ? 1.0 : -1.0)) + bb.x * ((i & 2) == 0 ? 1.2 : -1.2);
+            vec4 bb = i < 5 ? b1 : mix(b3, b2, bvec4(i < 10));
+            float de = dot(bb.yzw, vec3(1.1, -0.9, 0.8) * mix(-1.0, 1.0, (i & 1) == 0)) + bb.x * mix(-1.2, 1.2, (i & 2) == 0);
             float ph = dot(K, p + tire) * 6.2831853 - w * tm + fi * 2.4 + de * 1.6;
             float c = exp(sin(ph) - 1.0);
             float gr = clamp(0.9 + 1.3 * ((i & 1) == 0 ? bb.x : 0.0 - bb.x), 0.12, 2.0);
@@ -10593,7 +10465,7 @@ vec4 vagues(vec3 q, vec3 ob, vec3 vu, float fw, float tm, float fort, sampler3D 
     vec3 g = e1 * s.x + e2 * s.y;
     float ri = 0.0156;
     for (int i = 0; i < 2; i++) {
-        ri *= i == 0 ? 0.0625 : 0.2;
+        ri *= mix(0.2, 0.0625, i == 0);
         float k = smoothstep(1.5, 6.0, ri / (fw / sqrt(rz)));
         if (k > 0.0) {
             float F = floor(2.0 / ri);
@@ -10659,7 +10531,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -10722,7 +10594,7 @@ void main() {
     float el = 2.0;
     for (int i = 0; i < 9; i++) {
         float r = el / (fw * eco.x);
-        mediump float k = smoothstep(type > 4.5 ? 2.4 : 1.2, type > 4.5 ? 11.0 : 6.0, r) * (1.0 - smoothstep(280.0, 800.0, r)) * vis;
+        mediump float k = smoothstep(mix(1.2, 2.4, type > 4.5), mix(6.0, 11.0, type > 4.5), r) * (1.0 - smoothstep(280.0, 800.0, r)) * vis;
         if (k > 0.0) {
             mediump vec4 x = lit_bruit(q * f + float(i) * 0.31, br);
             v += x.r * k * 0.5;
@@ -10751,7 +10623,7 @@ void main() {
         float ec = 10000.0;
         float vo2 = lit_bruit(q * 900.0, br).r + 0.6 * lit_bruit(q * 5200.0, br).r;
         for (int i = 0; i < 2; i++) {
-            mediump float k = (1.0 - smoothstep(i == 0 ? 0.000014 : 0.000004, i == 0 ? 0.00005 : 0.000013, fw)) * gra * vis;
+            mediump float k = (1.0 - smoothstep(mix(0.000004, 0.000014, i == 0), mix(0.000013, 0.00005, i == 0), fw)) * gra * vis;
             if (k > 0.0) {
                 vec2 p = uv * ec;
                 if (i == 1) {
@@ -10791,7 +10663,7 @@ void main() {
             float pc = c == 0 ? pf : 1.0 - pf;
             if (pc > 0.004) {
                 float ax = axe_de(ab, c);
-                vec3 e1 = ax < 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+                vec3 e1 = mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), bvec3(ax < 0.5));
                 vec3 e2g = ax > 0.5 && ax < 1.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
                 vec2 pd = vec2(dot(q, e1), dot(q, e2g));
                 vec2 pg = vec2(dot(ob, e1), dot(ob, e2g)) * (R / 16.0);
@@ -10799,7 +10671,7 @@ void main() {
                 vec2 dy = vec2(dot(wy, e1), dot(wy, e2g));
                 for (int i = 0; i < 3; i++) {
                     float k = k0 + float(i) - 1.0;
-                    float pi = (i == 0 ? 1.0 - fr : i == 1 ? 1.0 : fr) * pc * (1.0 - rep_t * smoothstep(1.6, 4.2, k));
+                    float pi = (i == 0 ? 1.0 - fr : mix(fr, 1.0, i == 1)) * pc * (1.0 - rep_t * smoothstep(1.6, 4.2, k));
                     if (pi > 0.004) {
                         vec2 z = vec2(1.0, 0.0);
                         int nk = int(abs(k));
@@ -10862,7 +10734,8 @@ void main() {
         ru = mix(0.24, 0.10, gel);
         if (eau > 0.0) {
             float fond = clamp(-al / 0.5, 0.0, 1.0);
-            float vif = max(smoothstep(0.30, 0.50, cube.r / max(cube.b, 0.004)), smoothstep(1.7, 2.3, cube.g / max(cube.b, 0.004))) * smoothstep(0.5, 0.95, t.a);
+            float clair_calc_1 = max(cube.b, 0.004);
+            float vif = max(smoothstep(0.30, 0.50, cube.r / clair_calc_1), smoothstep(1.7, 2.3, cube.g / clair_calc_1)) * smoothstep(0.5, 0.95, t.a);
             vec3 prof = mix(vec3(0.012, 0.055, 0.115), cube, max(smoothstep(0.3, 0.9, t.a), vif));
             vec3 clai = mix(vec3(0.045, 0.165, 0.185), vec3(0.035, 0.085, 0.080), riv);
             clai = mix(clai, cube * 1.7, vif);
@@ -10969,12 +10842,12 @@ void main() {
     float mh = (1.0 - eau) * (1.0 - 0.93 * pays.y);
     if (po > 0.0) {
         float so = clamp(-tm0 * 0.8, 0.0, 1.0) * mh;
-        a = mix(a, a * clamp(c0 / max(c1, vec3(0.02)), vec3(0.45), vec3(1.25)), so * (type < 3.5 ? 0.55 : type < 4.5 ? 0.22 : 0.0));
+        a = mix(a, a * clamp(c0 / max(c1, vec3(0.02)), vec3(0.45), vec3(1.25)), so * (type < 3.5 ? 0.55 : mix(0.0, 0.22, type < 4.5)));
         a *= clamp(1.0 + tm0 * 0.42 * mh, 0.45, 1.6);
         gm *= mh;
     }
     a *= max(0.35, 1.0 + (v * 0.34 + fin * 0.12) * (1.0 - eau));
-    float sec = (1.0 - eau) * (1.0 - 0.9 * pays.y) * (1.0 - min(pays.w * 1.4, 1.0) * (type > 4.5 ? 0.6 : 0.3));
+    float sec = (1.0 - eau) * (1.0 - 0.9 * pays.y) * (1.0 - min(pays.w * 1.4, 1.0) * mix(0.3, 0.6, type > 4.5));
     if (type > 1.5 && type < 3.5) {
         sec *= 1.0 - 0.75 * smoothstep(1.05, 1.30, a.g / max(a.r, 0.004));
     }
@@ -11027,14 +10900,14 @@ void main() {
         float hl = horizon(ob, lu.xyz * rep, H0, H1);
         clair = smoothstep(hl - lan, hl + lan, dot(lu.xyz, n));
     }
-    vec3 Lc = omb < 0.0 ? lu.xyz : L;
+    vec3 Lc = mix(L, lu.xyz, bvec3(omb < 0.0));
     if (omb != 0.0 && dot(N, Lc) > 0.0) {
         float gx = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-        float ta0 = omb < 0.0 ? lan : aL;
-        int nl = int((omb < 0.0 ? 8.0 : 10.0) * eco.y + 0.5);
+        float ta0 = mix(aL, lan, omb < 0.0);
+        int nl = int(mix(10.0, 8.0, omb < 0.0) * eco.y + 0.5);
         float pb = max(ta0, 0.0045);
         float bord = smoothstep(-pb, pb, dot(Lc, n) + sqrt(2.0 * max(al, 0.0) / R));
-        float v0 = omb < 0.0 ? clair : jour;
+        float v0 = mix(jour, clair, omb < 0.0);
         float vu = v0;
         vec3 x0 = (lp + tu[2].xyz + ng * e0.x * 0.0022) * K0;
         float m0 = max(abs(x0.x), abs(x0.y));
@@ -11075,7 +10948,8 @@ void main() {
     float ndv = max(dot(N, -d), 0.02);
     vec3 col = vec3(0.0);
     if (!atm) {
-        float r = max(ndl, 0.0) / (max(ndl, 0.0) + ndv + 0.02) * 2.0;
+        float clair_calc_3 = max(ndl, 0.0);
+        float r = clair_calc_3 / (clair_calc_3 + ndv + 0.02) * 2.0;
         r = mix(max(ndl, 0.0) * 1.7, r, 0.35 + 0.35 * loin);
         col = a * Li * r * jour * (0.62 + 0.38 * pow(dot(d, L) * 0.5 + 0.5, 2.0)) * 1.05;
         col += a * Li * 0.020 * smoothstep(0.0, 0.3, l0) * ouvert;
@@ -11421,7 +11295,7 @@ float paquets_ici(vec3 Q, samplerCube tn, sampler3D br) {
 
 float paquets(vec3 Q, float v, float m, float fin, sampler3D br) {
     float mi = clamp(0.30 + 0.75 * lit_bruit(Q * 19.0 + 0.77, br).x, 0.10, 0.64);
-    float h = (v - mi) / (v > mi ? 0.36 : 0.10);
+    float h = (v - mi) / mix(0.10, 0.36, v > mi);
     float t = h * h * 0.50 + (1.0 - m) * 0.62;
     if (t > 0.62) {
         return 0.0;
@@ -11614,7 +11488,7 @@ float paquets_ici(vec3 Q, samplerCube tn, sampler3D br) {
 
 float paquets(vec3 Q, float v, float m, float fin, sampler3D br) {
     float mi = clamp(0.30 + 0.75 * lit_bruit(Q * 19.0 + 0.77, br).x, 0.10, 0.64);
-    float h = (v - mi) / (v > mi ? 0.36 : 0.10);
+    float h = (v - mi) / mix(0.10, 0.36, v > mi);
     float t = h * h * 0.50 + (1.0 - m) * 0.62;
     if (t > 0.62) {
         return 0.0;
@@ -11747,7 +11621,7 @@ void main() {
     if (bru > 0.0) {
         B = brume_lue(bu, sol, S.a);
     }
-    float a = S.a > 0.0 ? 1.0 : 0.0;
+    float a = mix(0.0, 1.0, S.a > 0.0);
     couleur = vec4(S.rgb * (1.0 - B.a) + B.rgb, a + B.a * (1.0 - a));
 }
 `,
@@ -11819,7 +11693,7 @@ void main() {
     vec3 d = normalize(w + dFdx(w) * ici.x + dFdy(w) * ici.y);
     float q = dot(c, d);
     float fin = texelFetch(sol, G, 0).a;
-    float loin = fin > 0.0 ? fin : 9000.0;
+    float loin = mix(9000.0, fin, fin > 0.0);
     fin = fin > 0.0 ? fin / R : 1e9;
     if (fin > 1e8) {
         float z = q * q - (ht + bas) * (2.0 + ht - bas);
@@ -12015,7 +11889,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -12077,10 +11951,10 @@ void main() {
     vec3 d = normalize(w + dFdx(w) * de0.x + dFdy(w) * de0.y);
     float q = dot(c, d);
     vec4 S = texelFetch(sol, G, 0);
-    float a = S.a > 0.0 ? 1.0 : 0.0;
+    float a = mix(0.0, 1.0, S.a > 0.0);
     float ov = 1.0;
     if (rai > 0.0) {
-        ov = mix(1.0, ombre_ici(oa, G, S.a > 0.0 ? S.a : 9000.0), rai);
+        ov = mix(1.0, ombre_ici(oa, G, mix(9000.0, S.a, S.a > 0.0)), rai);
     }
     float fin = a > 0.0 ? S.a / R : 1e9;
     if (a == 0.0) {
@@ -12122,7 +11996,7 @@ void main() {
         return;
     }
     float X = 1.0 / max(Hn, 1e-5);
-    float co = dans ? 0.85 : 0.0;
+    float co = mix(0.0, 0.85, dans);
     float mu = dot(d, L);
     float f1 = 0.0597 * (1.0 + mu * mu);
     float g = 0.76;
@@ -12300,17 +12174,17 @@ float fondu_face(vec3 ab) {
 }
 
 float axe_de(vec3 ab, int rang) {
-    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : ab.z > ab.y ? 2.0 : 1.0;
+    float g = ab.x > ab.y && ab.x > ab.z ? 0.0 : mix(1.0, 2.0, ab.z > ab.y);
     if (rang == 0) {
         return g;
     }
     if (g < 0.5) {
-        return ab.y >= ab.z ? 1.0 : 2.0;
+        return mix(2.0, 1.0, ab.y >= ab.z);
     }
     if (g < 1.5) {
-        return ab.x > ab.z ? 0.0 : 2.0;
+        return mix(2.0, 0.0, ab.x > ab.z);
     }
-    return ab.x > ab.y ? 0.0 : 1.0;
+    return mix(1.0, 0.0, ab.x > ab.y);
 }
 
 vec4 pose_matiere(vec3 oc, float R, float fk, sampler2D ms, float bas, float etire) {
@@ -12325,13 +12199,13 @@ vec4 pose_matiere(vec3 oc, float R, float fk, sampler2D ms, float bas, float eti
         float pc = c == 0 ? pf : 1.0 - pf;
         if (pc > 0.004) {
             float ax = axe_de(ab, c);
-            vec3 e1 = ax < 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+            vec3 e1 = mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), bvec3(ax < 0.5));
             vec3 e2 = ax > 0.5 && ax < 1.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
             float et = ax > 0.5 && ax < 1.5 ? 1.0 : 1.0 / etire;
             vec2 p0 = vec2(dot(oc, e1) * et, dot(oc, e2)) * (R / 16.0);
             for (int i = 0; i < 3; i++) {
                 float k = k0 + float(i) - 1.0;
-                float pi = (i == 0 ? 1.0 - fr : i == 1 ? 1.0 : fr) * pc;
+                float pi = (i == 0 ? 1.0 - fr : mix(fr, 1.0, i == 1)) * pc;
                 pi *= smoothstep(bas - 1.2, bas + 0.8, k);
                 if (pi > 0.004) {
                     float a = etire < 1.01 ? k * 0.588 : 0.0;
@@ -12397,7 +12271,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -12537,7 +12411,7 @@ void main() {
     float q = dot(c, d);
     float pa = 0.5 * length(fwidth(d));
     vec4 S = texelFetch(sol, ivec2(gl_FragCoord.xy), 0);
-    float a = S.a > 0.0 ? 1.0 : 0.0;
+    float a = mix(0.0, 1.0, S.a > 0.0);
     if (a == 0.0 && fon < 1.0) {
         couleur = vec4(0.0);
         return;
@@ -12630,7 +12504,7 @@ void main() {
             float pt = 0.0;
             bool large = 0.0 - dot(d, normalize(c)) < 0.42;
             int co5 = large ? 5 : 3;
-            float mi = large ? 2.0 : 1.0;
+            float mi = mix(1.0, 2.0, large);
             if (textureLod(nv, uv, 3.0).z > 0.0) {
                 for (int m = 0; m < 25; m++) {
                     if (m >= co5 * co5) {
@@ -12642,7 +12516,7 @@ void main() {
                     float s2 = textureLod(sol, o, 0.0).a;
                     vec4 v2 = textureLod(nv, o, 0.0);
                     float g = large ? (3.0 - abs(o1.x)) * (3.0 - abs(o1.y)) : 1.0;
-                    float pr = min(s2 > 0.0 ? s2 : 1e9, S.a > 0.0 ? S.a : 1e9);
+                    float pr = min(mix(1e9, s2, s2 > 0.0), mix(1e9, S.a, S.a > 0.0));
                     if (abs(s2 - S.a) > 0.25 * max(S.a, s2) && v2.w * R > 0.9 * pr * v2.z) {
                         g *= 0.01;
                     }
@@ -12746,7 +12620,7 @@ void main() {
     vec2 vo = (r4.yz + h4.yz + texelFetch(e, max(i - ivec2(1, 0), ivec2(0)), 0).yz + texelFetch(e, max(i - ivec2(0, 1), ivec2(0)), 0).yz) * 0.25;
     vec2 v = mix(a.yz, vo, 0.20) - ba.z * ba.x / ba.y * 1000.0 * (H2 - H);
     v += (ve.xy - v) * min(ba.x * ve.z, 1.0);
-    vec2 d = vec2(v.x > 0.0 ? a.x : r, v.y > 0.0 ? a.x : h);
+    vec2 d = vec2(mix(r, a.x, v.x > 0.0), mix(h, a.x, v.y > 0.0));
     v /= 1.0 + ba.w * abs(v) * ba.x / (d * 1000.0 + 2.0);
     v *= smoothstep(0.0, 0.002, d);
     v = clamp(v, -ve.w, ve.w);
@@ -12823,10 +12697,10 @@ void main() {
     vec4 s = texelFetch(e, max(i - ivec2(0, 1), ivec2(0)), 0);
     float r = texelFetch(e, min(i + ivec2(1, 0), n), 0).x;
     float h = texelFetch(e, min(i + ivec2(0, 1), n), 0).x;
-    float fx = c.y * (c.y > 0.0 ? c.x : r);
-    float fy = c.z * (c.z > 0.0 ? c.x : h);
-    float gx = i.x > 0 ? g.y * (g.y > 0.0 ? g.x : c.x) : 0.0;
-    float gy = i.y > 0 ? s.z * (s.z > 0.0 ? s.x : c.x) : 0.0;
+    float fx = c.y * mix(r, c.x, c.y > 0.0);
+    float fy = c.z * mix(h, c.x, c.z > 0.0);
+    float gx = i.x > 0 ? g.y * mix(c.x, g.x, g.y > 0.0) : 0.0;
+    float gy = i.y > 0 ? s.z * mix(c.x, s.x, s.z > 0.0) : 0.0;
     float d = max(c.x - ba.x / ba.y * (fx - gx + fy - gy), 0.0);
     d += (but - d) * (1.0 - exp(0.0 - ba.x / te.y));
     float bo = max(abs(q.x), abs(q.y));
@@ -13149,7 +13023,8 @@ void main() {
         }
         float t = exp(0.0 - de * bk.x * ds * R);
         float om = bk.x * bs.a * max(s - bk.y * 0.35, 0.0) * 0.55 / mo;
-        float li = j0.x * (exp(-om) * ph + 0.55 * exp(-om * 0.30) + 0.28 * exp(-om * 0.08)) * mix(1.0, 0.55 + 0.9 * j0.y, exp(-om));
+        float clair_calc_1 = exp(-om);
+        float li = j0.x * (clair_calc_1 * ph + 0.55 * exp(-om * 0.30) + 0.28 * exp(-om * 0.08)) * mix(1.0, 0.55 + 0.9 * j0.y, clair_calc_1);
         float o = T * (1.0 - t);
         so += o * li;
         ci += o * (0.50 + 0.50 * exp(0.0 - s * bk.x * 0.35)) * (0.75 + 0.25 * j0.x);
@@ -13400,10 +13275,10 @@ void main() {
         } else {
             float f = mix(1.0, 0.40 + 0.60 * smoothstep(0.0, 0.85, abs(cz)), fo.y) * (1.0 + n1.r * 0.16 * fo.z + n3 * 0.035);
             for (int m = 0; m < 3; m++) {
-                float a = m == 0 ? ro.x : m == 1 ? ro.y : ro.z;
+                float a = m == 0 ? ro.x : mix(ro.z, ro.y, m == 1);
                 if (a > 0.001) {
                     float x = (r / f - a) / (a * fo.w);
-                    float g = exp(-x * x * (x > 0.0 ? 3.4 : 1.1));
+                    float g = exp(-x * x * mix(1.1, 3.4, x > 0.0));
                     float ea = g * den * 0.42 / (fo.w * (0.35 + a * 1.1));
                     te = mix(te, mix(ca, cb, smoothstep(-1.1, 0.7, x + n4 * 1.2)), g);
                     e += ea;
@@ -13473,7 +13348,7 @@ void main() {
     if (s1 <= s0) {
         discard;
     }
-    int N = int(clamp((sorte < 8.5 ? 26.0 : 17.0) * (s1 - s0) + 6.0, 14.0, 58.0) * serre);
+    int N = int(clamp(mix(17.0, 26.0, sorte < 8.5) * (s1 - s0) + 6.0, 14.0, 58.0) * serre);
     float ds = (s1 - s0) / float(N);
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 col = vec3(0.0);
@@ -13503,7 +13378,8 @@ void main() {
             float h = 0.030 + 0.115 * ra;
             if (ra > 0.30 && abs(l.z) < h * 2.4) {
                 float to = 1.9 / (0.25 + ra);
-                vec3 v = vec3(cos(to) * l.x - sin(to) * l.y, sin(to) * l.x + cos(to) * l.y, l.z);
+                float clair_calc_1 = sin(to);
+                vec3 v = vec3(cos(to) * l.x - clair_calc_1 * l.y, clair_calc_1 * l.x + cos(to) * l.y, l.z);
                 float m1 = textureLod(br, v * vec3(1.1, 1.1, 1.8) + gr * 3.0, 0.0).r;
                 float m2 = textureLod(br, v * 3.4 + gr * 5.0 + n2.yzw * 0.06, 0.0).r;
                 float m3 = textureLod(br, v * 9.0 + gr, 0.0).r;
@@ -13763,16 +13639,7 @@ void main() {
     gl_Position = vec4(dot(x, lx), dot(x, ly), 0.0 - dot(x, lz), 1.0);
 }
 `,
-  roche_noire: `#version 300 es
-precision highp float;
-precision highp int;
-
-out vec4 couleur;
-
-void main() {
-    couleur = vec4(1.0);
-}
-`,
+  roche_noire: null,
   roche_sommet: `#version 300 es
 precision highp float;
 precision highp int;
@@ -13986,7 +13853,8 @@ void main() {
     vec3 P = ou;
     if (carte > 0.5) {
         float la = q.y * 1.5707963;
-        P = vec3(cos(la) * cos(q.x * 3.14159265), sin(la), cos(la) * sin(q.x * 3.14159265));
+        float clair_calc_1 = cos(la);
+        P = vec3(clair_calc_1 * cos(q.x * 3.14159265), sin(la), clair_calc_1 * sin(q.x * 3.14159265));
     }
     float c = textureLod(tn, P, 1.0).r;
     float g = textureLod(tn, P, 4.0).r;
@@ -14254,7 +14122,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -14274,7 +14142,7 @@ void main() {
     int n = 30;
     float pas = (bo.y - bo.x) / float(n);
     float s = bo.x + pas * grain_pas();
-    vec3 X = normalize(cross(h, abs(h.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 X = normalize(cross(h, mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), bvec3(abs(h.y) < 0.9))));
     vec3 Y = cross(h, X);
     float mu = dot(d, L);
     float ph = 0.55 + 1.9 * pow(max(mu, 0.0), 5.0);
@@ -14420,7 +14288,7 @@ vec3 ombre(vec3 P, vec3 L, mat3 rep, float aL, vec4 an, int ne, sampler2D ta) {
     if (an.z > 0.0) {
         vec3 ax = rep[1];
         float q = dot(L, ax);
-        float t = -dot(P, ax) / (abs(q) < 1e-4 ? 1e-4 : q);
+        float t = -dot(P, ax) / mix(q, 1e-4, abs(q) < 1e-4);
         if (t > 0.0) {
             float r = length(P + L * t);
             if (r > an.x && r < an.y) {
@@ -14564,7 +14432,7 @@ vec3 rideau(vec3 n, float h, vec3 mx, vec3 my, vec3 mz, vec4 ov, sampler2D tab, 
     if (th > ov.x * 1.75 + 0.05 || th < ov.x * 0.35) {
         return vec3(0.0);
     }
-    vec2 lo = vec2(atan(dot(n, my), dot(n, mx)) * 0.15915494 + 0.5, cz > 0.0 ? 0.25 : 0.75);
+    vec2 lo = vec2(atan(dot(n, my), dot(n, mx)) * 0.15915494 + 0.5, mix(0.75, 0.25, cz > 0.0));
     vec4 k = textureLod(tab, lo, 0.0);
     vec4 k2 = textureLod(tab, lo + vec2(0.137, 0.0), 0.0);
     float x = (th - k.x) / ov.y;
@@ -14602,7 +14470,7 @@ void main() {
     }
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 s = vec3(0.0);
-    float nc = masque > 0.5 ? 24.0 : 14.0;
+    float nc = mix(14.0, 24.0, masque > 0.5);
     float ec = (ov.w - ov.z) / nc;
     for (int i = 0; i < 24; i++) {
         if (float(i) >= nc) {
@@ -14654,6 +14522,37 @@ void main() {
 }
 `,
 };
+rendu_glsl.roche_noire = rendu_glsl.sol_profond;
+Object.defineProperty(rendu_glsl, "compileGL", { value: (() => {
+  const contexts = new WeakMap();
+  function compileGL(gl, stage, source) {
+    let stages = contexts.get(gl);
+    if (!stages) {
+      contexts.set(gl, stages = new Map());
+      stages.lost = () => contexts.delete(gl);
+      gl.canvas.addEventListener('webglcontextlost', stages.lost, { once: true });
+    }
+    let shaders = stages.get(stage);
+    if (!shaders) stages.set(stage, shaders = new Map());
+    const old = shaders.get(source);
+    if (old) return old;
+    const shader = gl.createShader(stage);
+    if (!shader) throw new Error('WebGL: createShader failed');
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    shaders.set(source, shader);
+    return shader;
+  }
+  compileGL.clear = gl => {
+    const stages = contexts.get(gl);
+    if (!stages) return;
+    gl.canvas.removeEventListener('webglcontextlost', stages.lost);
+    for (const shaders of stages.values())
+      for (const shader of shaders.values()) gl.deleteShader(shader);
+    contexts.delete(gl);
+  };
+  return compileGL;
+})() });
 
 </script><script>
 /* Les vraies formes des astéroïdes et des petites lunes : maillages (asteroides.js), dépliés au moment de servir */
@@ -16302,7 +16201,7 @@ const Video = (() => {
       return `<h3>Seulement les réglages</h3><p>Image, lumière, son et commandes reviennent comme au premier jour. Vous restez où vous êtes, et vos lieux gardés ne bougent pas.</p>${bouton('reglages', 'Remettre les réglages de départ', 'Remettre tous les réglages de départ ?')}<h3 style="margin-top:20px">Repartir de zéro</h3><p>Le jeu redémarre comme à la toute première ouverture, à la date du jour. Le carnet, les points de vue gardés, les derniers lieux visités et les réglages sont effacés. Vos photos et vos vidéos déjà enregistrées restent dans votre appareil.</p>${bouton('tout', 'Tout effacer', `Tout effacer ? ${n ? `Votre carnet a ${n} lieu${n > 1 ? 'x' : ''}${v ? ` et ${v} point${v > 1 ? 's' : ''} de vue` : ''}. ` : v ? `Vous avez ${v} point${v > 1 ? 's' : ''} de vue gardé${v > 1 ? 's' : ''}. ` : ''}On ne pourra pas revenir en arrière.`)}`; }],
     sources: ['Sources et remerciements', () => 'Catalogues, formes et photos', () => `<p>${nf(C.TOUT.n + 8)} étoiles : HYG 4.1, David Nash, CC BY-SA 4.0. ${nf([...C.PLAN.values()].reduce((s, q) => s + q.P.length, 0) + 34)} exoplanètes : Open Exoplanet Catalogue, Hanno Rein. ${C.OBJ.length} nébuleuses et amas : OpenNGC, Mattia Verga, CC BY-SA 4.0. Dessin des constellations : Stellarium, CC BY-SA 4.0. ${nf(ASTEROIDES.liste.length + ASTEROIDES.lunes.length)} astéroïdes et leurs lunes : orbites du Minor Planet Center et du JPL, reprises de Stellarium et de Celestia. ${nf(ASTEROIDES.cometes.length)} comètes : mêmes sources, et le catalogue de comètes de Stellarium. Leurs queues sont calculées par Clair : chaque grain de poussière part du noyau et suit la gravité et la lumière du Soleil. Leur part de poussière et de gaz est estimée pour la plupart. Autour des autres étoiles, Clair place les ceintures d’après les planètes et l’éclat de l’étoile. Celles de Véga, Fomalhaut, Epsilon Eridani, Bêta Pictoris, AU Microscopii, Tau Ceti, HR 8799, Êta Corvi, Zêta Leporis, HD 69830, 61 Virginis, Denebola, HR 4796, Gliese 581 et HD 107146 suivent les observations de Spitzer, Herschel, Hubble, ALMA et James Webb, en chiffres arrondis. Leurs astéroïdes, eux, sont trop petits pour être vus : ils sont calculés. Coquilles des hypergéantes : tailles et vitesses de Weis, Shenoy, Lagadec, Koumpia et leurs collègues ; celles que personne n’a mesurées sont estimées. Zone tempérée : calculs de Kopparapu et ses collègues. Aurores : place et taille des anneaux d’après les observations pour la Terre, Jupiter, Saturne, Uranus, Neptune, Mars et Ganymède, en chiffres arrondis ; ailleurs, calculées par Clair selon la masse, la rotation, l’air et l’étoile. Orbites autour de Sagittarius A* : Gillessen et ses collègues, 2017 ; la taille et la température de ces étoiles sont estimées d’après leur éclat. Nuages autour du trou noir central : orbites des trois bras de gaz, Zhao et ses collègues, 2009 ; anneau et Sagittarius A Est, Ferrière, 2012 ; bulles géantes, Heywood et ses collègues, 2019. Jets de Cygnus X-1 : direction et longueur, Gallo et ses collègues, 2005. Trous noirs des amas globulaires : la masse de celui d’Oméga du Centaure et ses étoiles rapides viennent de l’étude arXiv 2612.05975 et de Häberle et ses collègues, 2024 ; oMEGACat BH-2, de Whitaker et ses collègues, 2026 ; NGC 3201, de Giesers et ses collègues, 2019. La taille de leurs étoiles et une partie de leur orientation sont estimées. Les autres trous noirs d’amas sont supposés. Tout le reste de la galaxie est calculé par Clair, et les images sont peintes par le jeu.</p><h3>Formes des astéroïdes</h3><p>Mesurées par des sondes, des radars et de grands télescopes, puis allégées ; reprises du projet Celestia. NASA, Planetary Data System : Gaskell (Éros, Itokawa), Thomas (Ida et les petites lunes de Saturne), Stooke (Mathilde, Gaspra), Hudson et Ostro (Toutatis, Geographos, Golevka, Castalia, Bacchus), Ostro (Moshup, Squannit), Daly, Barnouin et l’équipe DART (Didymos, Dimorphos), Barnouin, Daly et l’équipe OSIRIS-REx (Bennu), l’équipe Dawn (Vesta), Brozović et ses collègues (Apophis), Jorda et Gaskell (Lutetia, Steins), Porter et New Horizons (Arrokoth). CC BY 4.0 : Watanabe et la JAXA (Ryugu), Vernazza et ses collègues, 2021 (Pallas, Junon, Iris, Hygie, Eugénie, Sylvia, Elektra, Cléopâtre, Interamnia), Shepard et ses collègues (Psyché), Minker et ses collègues avec DAMIT (Nysa), Ernst et ses collègues (Phobos, Déimos), ItzImcool et domi9 (Dinkinesh, Selam), DLR (Donaldjohanson). CC BY-SA 3.0 IGO : ESA, Rosetta, NAVCAM (Tchouri). Le noyau de Halley vient de Stooke, d’après les sondes Giotto et Vega ; les autres noyaux de comètes empruntent une forme supposée. Le grain de la roche est imaginé.</p><h3>Photos des nébuleuses</h3><p>Les formes viennent de vraies photos, dont les étoiles ont été effacées. La profondeur, elle, est imaginée. ${C.CREDITS}</p>`]
   }, pOpt = () => tiroir ? `<div class="tete"><button data-a="tir:" aria-label="Revenir aux options"><span aria-hidden="true">‹</span> Options</button><h2>${TIROIRS[tiroir][0]}</h2></div>${TIROIRS[tiroir][2]()}` : `<h2>Options</h2><p>Version ${VERSION}</p><div class="liste tirs">${Object.entries(TIROIRS).map(([k, [t, d]]) => `<button data-a="tir:${k}"><span>${t}<small>${d()}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`;
-  const VERSION = '11.6 du 1er janvier 2027';
+  const VERSION = '11.7 du 2 janvier 2027';
   // Montre qu'il reste des réglages plus bas, tant qu'on n'est pas descendu
   function suite() { const P = $('pan'), r = !P.hidden && P.scrollHeight - P.scrollTop - P.clientHeight > 40; P.classList.toggle('suite', r); $('plus').hidden = !r || pan !== 'options'; }
   $('pan').addEventListener('scroll', suite, { passive: true }); addEventListener('resize', suite); $('plus').addEventListener('click', () => { const P = $('pan'); P.scrollBy({ top: P.clientHeight * .8, behavior: 'smooth' }); });
